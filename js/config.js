@@ -7,7 +7,10 @@ window.HUB_CONFIG = {
   // Set firebase to null to go back to demo mode. Adding ?demo to the address also opens demo mode (saved in that browser only).
   firebase: /[?&]demo\b/.test(location.search) ? null : {
     apiKey: "AIzaSyBXiEQQ9zO2iI1ZckNvKoB3_Svx3NG2ifs",
-    authDomain: "eanna-basketball-hub.firebaseapp.com",
+    // Sign-in helper. Once tools/auth-helper is live at https://miloherbst07.github.io/__/auth/ (and that address is an
+    // authorised redirect URI on the Google OAuth client), set selfHostedAuth to true: sign-in then works in
+    // Safari and in the installed iPhone app too.
+    authDomain: (window.HUB_SELF_AUTH = false) ? "miloherbst07.github.io" : "eanna-basketball-hub.firebaseapp.com",
     projectId: "eanna-basketball-hub",
     storageBucket: "eanna-basketball-hub.firebasestorage.app",
     messagingSenderId: "522029497668",

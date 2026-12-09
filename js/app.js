@@ -509,7 +509,7 @@ V.admin = async (sub, arg) => {
     $('#view').innerHTML = `<div class="cd" style="text-align:center;padding:26px 16px"><img src="assets/crest.png" alt="" style="width:80px"><div class="h2">Club tools</div>
       <p class="mut">${S.mode==='demo' ? 'Demo mode: anyone can open the club tools to try them. Nothing leaves this browser.' : AUTH.email ? `You're signed in as ${esc(AUTH.name || AUTH.email)}, but your account doesn't have any club tools yet. Ask the club to add you and choose your role.` : 'For coaches, managers, committee and moderators. Sign in with the Google account the club added for you.'}</p>
       <button class="btn block" id="aIn">${S.mode==='demo' ? 'Open admin (demo)' : 'Sign in with Google'}</button>${AUTH.email && S.mode!=='demo' ? '<button class="btn g block" id="aOut" style="margin-top:8px">Sign out</button>' : ''}</div>`;
-    $('#aIn').onclick = async () => { try { await S.signIn() } catch(e){ console.warn('sign-in', e); toast('Sign-in didn\'t finish: ' + (e.code || e.message || 'unknown'), 1) } };
+    $('#aIn').onclick = async () => { try { await S.signIn() } catch(e){ console.warn('sign-in', e); toast(e.code === 'popup-blocked' || e.code === 'closed' ? e.message : 'Sign-in didn\'t finish: ' + (e.code || e.message || 'unknown'), 1) } };
     if($('#aOut')) $('#aOut').onclick = () => S.signOut();
     return;
   }

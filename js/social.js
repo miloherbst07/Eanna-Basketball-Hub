@@ -78,7 +78,7 @@ V.join = async () => {
         ${H.S.mode === 'demo' ? `<div class="banner b-pu" style="margin-top:12px;text-align:left">Demo mode: try it as a test person instead. Type any email, e.g. <b>sarah@example.com</b>.</div><div class="row" style="gap:6px;margin-top:8px"><label class="fld f"><span>Test email</span><input id="jDemo" placeholder="name@example.com" autocomplete="off"></label><button class="btn g" id="jDemoGo">Sign in</button></div>` : ''}
       </div>
       ${H.card('Who can join', `<ul class="sm" style="margin:6px 0 0;padding-left:18px"><li><b>Members</b>: players 13 and over, parents, coaches, managers, volunteers and committee</li><li><b>Supporters</b>: fans, old players and family, 18 and over</li><li><b>Under 13s</b> don't have their own account. A parent signs up and follows the team.</li><li>13–15s need a parent to approve their account.</li></ul>`)}</div>`;
-    $('#jIn').onclick = async () => { try { await H.S.signIn() } catch(e){ H.toast("Sign-in didn't finish: " + (e.code || e.message), 1) } };
+    $('#jIn').onclick = async () => { try { await H.S.signIn() } catch(e){ H.toast(e.code === 'popup-blocked' || e.code === 'closed' ? e.message : "Sign-in didn't finish: " + (e.code || e.message), 1) } };
     if($('#jDemoGo')) $('#jDemoGo').onclick = async () => { const e = $('#jDemo').value.trim().toLowerCase(); if(!/^\S+@\S+\.\S+$/.test(e)) return H.toast('Type an email', 1); await H.S.signInAs(e) };
     return;
   }
@@ -273,7 +273,7 @@ V.parent = async () => {
   setHead('Parent approval', 'Éanna Hub', '#more');
   if(!signedIn()){
     $('#view').innerHTML = `<div class="narrow"><div class="cd" style="text-align:center;padding:24px 16px"><img src="assets/crest.png" alt="" style="width:76px"><div class="h2">Approve your child's account</div><p class="mut">Sign in with the email you gave the club when you registered your child. You don't need to make a profile.</p><button class="btn block" id="ppIn">Continue with Google</button>${H.S.mode === 'demo' ? `<div class="row" style="gap:6px;margin-top:10px"><label class="fld f"><span>Demo: parent's test email</span><input id="ppDemo" autocomplete="off"></label><button class="btn g" id="ppDemoGo">Sign in</button></div>` : ''}</div></div>`;
-    $('#ppIn').onclick = async () => { try { await H.S.signIn() } catch(e){ H.toast("Sign-in didn't finish: " + (e.code || e.message), 1) } };
+    $('#ppIn').onclick = async () => { try { await H.S.signIn() } catch(e){ H.toast(e.code === 'popup-blocked' || e.code === 'closed' ? e.message : "Sign-in didn't finish: " + (e.code || e.message), 1) } };
     if($('#ppDemoGo')) $('#ppDemoGo').onclick = () => H.S.signInAs($('#ppDemo').value.trim().toLowerCase());
     return;
   }

@@ -192,10 +192,16 @@ async function firebaseStore(conf){
     onAuth(fn){ listeners.push(fn); fn({ ...me }) },
     async signIn(){
       const prov = new A.GoogleAuthProvider(); prov.setCustomParameters({ prompt:'select_account' });
+      // Redirect sign-in only works when the sign-in helper is on this site's own domain (see config.js)
+      const sameSite = conf.authDomain === location.hostname;
+      const installed = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
+      if(sameSite && installed) return A.signInWithRedirect(auth, prov);     // home-screen apps can't do pop-ups
       try { await A.signInWithPopup(auth, prov) }
       catch(e){
-        // Pop-up blocked or closed by the browser: sign in on this page instead
-        if(['auth/popup-blocked','auth/popup-closed-by-user','auth/cancelled-popup-request','auth/operation-not-supported-in-this-environment'].includes(e.code)) return A.signInWithRedirect(auth, prov);
+        const blocked = ['auth/popup-blocked','auth/cancelled-popup-request','auth/operation-not-supported-in-this-environment'].includes(e.code);
+        if(blocked && sameSite) return A.signInWithRedirect(auth, prov);
+        if(blocked) throw Object.assign(new Error(installed ? 'Sign-in from the home-screen app is coming soon. Open the hub in Safari or Chrome to sign in for now.' : 'Your browser blocked the sign-in window. Allow pop-ups for this site and try again.'), { code: 'popup-blocked' });
+        if(e.code === 'auth/popup-closed-by-user') throw Object.assign(new Error('The sign-in window was closed before you finished.'), { code: 'closed' });
         throw e;
       }
     },
