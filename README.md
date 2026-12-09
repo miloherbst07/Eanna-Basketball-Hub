@@ -87,3 +87,9 @@ It needs two GitHub secrets (Settings › Secrets and variables › Actions):
 - `VAPID_PRIVATE_KEY`: private half of the push key. The public half is `pushKey` in `js/config.js`. New key pair = everyone turns notifications on again.
 
 Test the sender without Firebase: `python3 tools/test_send_push.py`. Dry run against the real data: `python3 tools/send_push.py --dry`.
+
+## Team areas, Watch and Support (2026-12-09)
+- **Team area** (`#squad/<team>`, js/teams.js): coaches add training (repeat weekly up to 12 weeks), games appear by themselves; players and parents answer Going / Maybe / Can't (parents answer for a child by first name); coaches see who hasn't answered. Team chat per team (players, parents, coaches; moderators can see it; under-18s post 8am–10pm; report/hide). Firestore: `training`, `avail`, `tchat`.
+- **Watch** (`#watch`, js/watch.js): media team, moderators and team coaches post YouTube / Instagram / TikTok / Facebook links; cards show on home and team pages, optional "Presented by" sponsor, tap counter (staff see taps). Firestore `videos`.
+- **Support Éanna** (`#support`): shop, tickets, membership (ClubZap links, editable), sponsor enquiry, partner offers with codes. Firestore `offers` (events task or moderators).
+- Phone pushes (tools/send_push.py): new training, day-before reminders for people who haven't answered (training and games from data/eanna-fixtures.json), team chat, new videos.
