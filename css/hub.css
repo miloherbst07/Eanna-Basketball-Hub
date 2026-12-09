@@ -267,3 +267,11 @@ canvas.slide{width:100%;max-width:360px;height:auto;border-radius:12px;box-shado
 @media (min-width:900px){.dashg{grid-template-columns:repeat(4,1fr)}}
 .btn.w{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.35);box-shadow:none}
 .l{color:var(--no)}
+
+/* team areas */
+.sqi{display:grid;gap:8px}.sqi.cx{opacity:.6}.sqi.cx b{text-decoration:line-through}
+.ansrow{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.ansb{border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:10px 4px;font:inherit;font-weight:800;font-size:14px;color:var(--ink);cursor:pointer}
+.ansb.yes.on{background:var(--ok);border-color:var(--ok);color:#fff}.ansb.maybe.on{background:#f2b33d;border-color:#f2b33d;color:#2a1d00}.ansb.no.on{background:#d64545;border-color:#d64545;color:#fff}
+details.who summary{cursor:pointer;font-size:13px;color:var(--mut);list-style:none}details.who summary::-webkit-details-marker{display:none}details.who[open] summary{margin-bottom:4px}details.who div{margin-top:3px}
+.sqcard{border-left:4px solid var(--purple)}

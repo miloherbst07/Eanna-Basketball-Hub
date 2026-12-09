@@ -31,6 +31,7 @@ async function viewClub(sub, arg){
   setHead('Club', 'News · community · events');
   const staff = [];
   if(H.AUTH.email){ const rooms = await myRooms().catch(() => []); if(rooms.length) staff.push(`<a class="chipl" href="#rooms">💬 Staff rooms</a>`) }
+  for(const t of ((A && A.me && A.me.teams) || [])) staff.push(`<a class="chipl" href="#squad/${encodeURIComponent(t)}">🏀 ${esc(t)}</a>`);
   if(H.can('dashboard')) staff.push('<a class="chipl" href="#dash">📊 Dashboard</a>');
   if(H.can('carousel')) staff.push('<a class="chipl" href="#pack">📦 Content pack</a>');
   if(H.can('moderate')) staff.push('<a class="chipl" href="#admin/moderation">🛡 Moderation</a>');

@@ -251,6 +251,33 @@ service cloud.firestore {
         && request.resource.data.sub is string && request.resource.data.sub.size() < 2000 && request.resource.data.news is bool;
     }
 
+    // Team areas: training, who's going, team chat. "On the team" = the team is confirmed on the person's profile.
+    function onTeam(t) { return signedIn() && exists(/databases/$(database)/documents/users/$(uid())) && t in userDoc(uid()).get('teams', []); }
+    function teamStaff(t) { return canTeam('editFixtures', t) || canAll('moderate'); }
+    match /training/{id} {
+      allow read: if signedIn();
+      allow create: if canTeam('editFixtures', request.resource.data.team);
+      allow update: if canTeam('editFixtures', resource.data.team) && request.resource.data.team == resource.data.team;
+      allow delete: if canTeam('editFixtures', resource.data.team);
+    }
+    match /avail/{id} {
+      allow read: if onTeam(resource.data.team) || teamStaff(resource.data.team);
+      allow create, update: if active() && mine() && id == request.resource.data.item + '_' + uid() && onTeam(request.resource.data.team)
+        && request.resource.data.ans in ['yes', 'no', 'maybe']
+        && request.resource.data.keys().hasOnly(['item', 'team', 'uid', 'name', 'for', 'ans', 'at']);
+      allow delete: if signedIn() && resource.data.uid == uid();
+    }
+    // Team chat: everyone on the team plus its coaches and moderators. Under-18s post 07:00–22:00 UTC (the app holds them to 8–10pm Irish time).
+    match /tchat/{id} {
+      allow read: if onTeam(resource.data.team) || teamStaff(resource.data.team);
+      allow create: if active() && mine() && (onTeam(request.resource.data.team) || canTeam('editFixtures', request.resource.data.team))
+        && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 500
+        && request.resource.data.hidden == false
+        && (userDoc(uid()).age == '18+' || (request.time.hours() >= 7 && request.time.hours() < 22));
+      allow update: if teamStaff(resource.data.team) && changes(['hidden']);
+      allow delete: if (signedIn() && resource.data.uid == uid()) || canAll('moderate');
+    }
+
     // Staff rooms: the owner makes them; only people in the room read and write messages
     function inRoom(r) {
       let room = get(/databases/$(database)/documents/rooms/$(r)).data;

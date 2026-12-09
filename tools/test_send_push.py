@@ -102,4 +102,28 @@ before = copy.deepcopy(st.d); st.d['notes']['n8'] = {'to': 'adult', 'text': 'x',
 sp.run(st, FakeSender(), now=DAY, dry=True, log=lambda *a: None)
 check('dry run saves nothing', st.d == before)
 
+
+# ---- team areas: new training, reminders, team chat
+st = FakeStore(base); sp.run(st, FakeSender(), now=DAY, log=lambda *a: None)   # first run
+st.d['training'] = {'t1': {'team': 'U14 Girls (1)', 'date': '2026-12-10', 'time': '10:00', 'venue': 'Firhouse', 'created': '2026-12-09T13:30:05.000Z', 'cancelled': False},
+                    't2': {'team': 'U14 Girls (1)', 'date': '2026-12-17', 'time': '10:00', 'venue': 'Firhouse', 'created': '2026-12-09T13:30:09.000Z', 'cancelled': False}}
+for u in ('kid', 'blockedkid'): st.d['users'][u]['teams'] = ['U14 Girls (1)']
+games = [{'b': 'DMBB', 'id': '99', 'team': 'U18 Boys', 'd': '2026-12-10', 'tm': '12:00', 'o': 'Templeogue', 'h': 1}]
+st.d['tchat'] = {'c1': {'team': 'U18 Boys', 'uid': 'someone', 'name': 'coach_x', 'text': 'Bus leaves at 11', 'at': '2026-12-09T13:59:00.000Z', 'hidden': False}}
+st.d['pushState']['main']['chatAt'] = '2026-12-09T13:00:00.000Z'
+s = FakeSender(); sp.run(st, s, now=DAY, log=lambda *a: None, games=games)
+check('weekly series is one push to the team', [sb for sb, p in s.out if p['title'] == 'U14 Girls (1): training added'] == ['S-kid-1'])
+check('reminder for training tomorrow (kid, not answered)', any(p['tag'] == 'rem-t_t1' for sb, p in s.out if sb == 'S-kid-1'))
+check('no reminder for next week', not any(p['tag'] == 'rem-t_t2' for sb, p in s.out))
+check('game reminder to the U18 Boys adult', any(p['tag'].startswith('rem-g_DMBB') for sb, p in s.out if sb.startswith('S-adult')))
+check('blocked kid still gets nothing', not any(sb.startswith('S-blockedkid') for sb, p in s.out))
+check('team chat push to the team', any(p['tag'] == 'chat-U18 Boys' and 'Bus leaves' in p['body'] for sb, p in s.out if sb.startswith('S-adult')))
+check('chat not sent to other teams', not any(p['tag'].startswith('chat-') for sb, p in s.out if sb.startswith('S-kid')))
+s = FakeSender(); sp.run(st, s, now=DAY, log=lambda *a: None, games=games)
+check('reminders and chat not repeated', not any(p['tag'].startswith(('rem-', 'chat-')) for sb, p in s.out))
+st.d['training']['t3'] = {'team': 'U14 Girls (1)', 'date': '2026-12-10', 'time': '11:00', 'venue': '', 'created': '2026-12-01T10:00:00.000Z', 'cancelled': False}
+st.d['avail'] = {'t_t3_kid': {'item': 't_t3', 'uid': 'kid', 'ans': 'yes', 'team': 'U14 Girls (1)'}}
+s = FakeSender(); sp.run(st, s, now=DAY, log=lambda *a: None, games=games)
+check('no reminder once answered', not any(p['tag'] == 'rem-t_t3' for sb, p in s.out))
+
 print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)
