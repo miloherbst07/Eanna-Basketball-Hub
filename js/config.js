@@ -10,7 +10,7 @@ window.HUB_CONFIG = {
     // Sign-in helper. Once tools/auth-helper is live at https://miloherbst07.github.io/__/auth/ (and that address is an
     // authorised redirect URI on the Google OAuth client), set selfHostedAuth to true: sign-in then works in
     // Safari and in the installed iPhone app too.
-    authDomain: (window.HUB_SELF_AUTH = true) ? "miloherbst07.github.io" : "eanna-basketball-hub.firebaseapp.com",
+    authDomain: (window.HUB_SELF_AUTH = false) ? "miloherbst07.github.io" : "eanna-basketball-hub.firebaseapp.com",
     projectId: "eanna-basketball-hub",
     storageBucket: "eanna-basketball-hub.firebasestorage.app",
     messagingSenderId: "522029497668",
