@@ -177,7 +177,7 @@ async function deletePost(p){
   for(const x of await S.list('replies', [['post','==',p.id]]).catch(() => [])) await S.del('replies', x.id).catch(() => {});
   await S.del('posts', p.id);
 }
-async function notify(uid, text, link){ if(!uid) return; try { await H.S.add('notes', { to: uid, text, link, at: A.nowIso(), read: false }) } catch(e){} }
+async function notify(uid, text, link){ if(!uid) return; try { await H.S.add('notes', { to: uid, text, link, at: A.nowIso(), read: false, pushed: false }) } catch(e){} }
 window.HubNotify = notify;
 
 PLUG.push({

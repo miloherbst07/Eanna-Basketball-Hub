@@ -7,7 +7,8 @@
 //  rsvps/{ev_uid}  { event, uid, name }          "I'm going"
 //  signups/{ev_i_uid} { event, shift, uid, name } volunteer slots
 //  gameday/{key}   { key, team, meet, kit, tickets, info, parking, by, at }   coaches/managers of that team
-//  notes/{id}      { to, text, link, at, read }
+//  notes/{id}      { to, text, link, at, read, pushed }   pushed:false = waiting for the phone sender
+//  pushSubs/{uid_hash} { uid, email, sub (JSON), news, ua, at }  one per phone that turned notifications on
 (function(){
 'use strict';
 const PLUG = window.HubPlugins = window.HubPlugins || [];
@@ -67,18 +68,61 @@ async function viewNotes(){
     ${kids.map(k => `<a class="cd row" href="#parent" style="text-decoration:none;color:inherit;border-left:4px solid var(--orange)"><span class="ball">✓</span><div class="f"><b>${esc(k.username)} wants your approval</b><div class="sm mut">Your child asked to join the hub</div></div><span class="mut">›</span></a>`).join('')}
     ${modN ? `<a class="cd row" href="#admin/moderation" style="text-decoration:none;color:inherit;border-left:4px solid var(--purple)"><span class="ball">🛡</span><div class="f"><b>${modN} waiting in Moderation</b><div class="sm mut">Posts, answers, reports and messages</div></div><span class="mut">›</span></a>` : ''}
     ${notes.map(n => `<a class="cd row" href="${esc(n.link || '#club')}" style="text-decoration:none;color:inherit;${n.read ? 'opacity:.65' : ''}"><span class="ava" style="width:30px;height:30px;font-size:12px">🔔</span><div class="f"><b>${esc(n.text)}</b><div class="sm mut">${ago(n.at)}</div></div>${n.read ? '' : '<span class="pill p-or">New</span>'}</a>`).join('') || (kids.length || modN ? '' : '<div class="cd empty"><b>No notifications</b>Replies from moderators, approvals and club news show here.</div>')}
-    ${H.card('Phone notifications', `<p class="sm" style="margin:6px 0">${'Notification' in window ? 'Turn these on to get a buzz on this phone when something new happens. On iPhone, add the hub to your Home Screen first (Share › Add to Home Screen).' : 'This browser can\'t show phone notifications. On iPhone, add the hub to your Home Screen first.'}</p>${'Notification' in window ? `<button class="btn g sm" id="nPerm">${Notification.permission === 'granted' ? '✓ Notifications on' : 'Turn on phone notifications'}</button>` : ''}`)}
+    <div id="pushCard"></div>
   </div>`;
   for(const n of notes.filter(n => !n.read)) H.S.update('notes', n.id, { read: true }).catch(() => {});
   bellAt = 0;
-  if($('#nPerm')) $('#nPerm').onclick = async () => { const r = await Notification.requestPermission(); H.toast(r === 'granted' ? "Notifications on. You'll get them while the hub is open, and pushed to your phone once the club switches that on." : 'Notifications are off. You can change this in your phone settings.') };
+  pushCard($('#pushCard'));
 }
+/* ---------- phone notifications (Web Push) ---------- */
+const b64u = s => { const p = '='.repeat((4 - s.length % 4) % 4); const r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, c => c.charCodeAt(0)) };
+const pushOk = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
+const standalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
+async function subId(sub){ const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sub.endpoint)); return H.AUTH.uid + '_' + [...new Uint8Array(h)].slice(0, 6).map(b => b.toString(16).padStart(2, '0')).join('') }
+async function mySub(){ if(!pushOk()) return null; const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if(!sub) return null; const id = await subId(sub); const doc = await H.S.get('pushSubs', id).catch(() => null); return { reg, sub, id, doc } }
+async function pushOn(news){
+  if(H.S.mode === 'demo') throw new Error('Demo mode: phone notifications only work on the real hub.');
+  const key = (window.HUB_CONFIG || {}).pushKey; if(!key) throw new Error('Phone notifications aren\'t set up yet.');
+  if(await Notification.requestPermission() !== 'granted') throw new Error('Notifications are blocked. Allow them for the hub in your phone or browser settings.');
+  const reg = await navigator.serviceWorker.ready;
+  const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(key) });
+  const id = await subId(sub);
+  await H.S.set('pushSubs', id, { uid: H.AUTH.uid, email: (H.AUTH.email||'').toLowerCase(), sub: JSON.stringify(sub), news: news !== false, ua: (isIOS() ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'Computer'), at: A.nowIso() });
+}
+async function pushOff(){ const m = await mySub(); if(!m) return; await H.S.del('pushSubs', m.id).catch(() => {}); await m.sub.unsubscribe().catch(() => {}) }
+async function pushCard(el){
+  if(!el) return;
+  const { esc } = H;
+  const draw = async () => {
+    let body;
+    if(!pushOk()) body = isIOS() && !standalone()
+      ? '<p class="sm" style="margin:6px 0">On iPhone, add the hub to your Home Screen first: tap <b>Share</b> › <b>Add to Home Screen</b>, open the hub from there and sign in. Then come back here to turn notifications on.</p>'
+      : '<p class="sm" style="margin:6px 0">This browser can\'t get phone notifications. Try Chrome on Android, or the hub on your iPhone Home Screen.</p>';
+    else {
+      const m = await mySub().catch(() => null);
+      const on = m && m.doc && Notification.permission === 'granted';
+      body = on
+        ? `<p class="sm" style="margin:6px 0">✓ On for this ${esc(m.doc.ua === 'Computer' ? 'computer' : 'phone')}. You'll get replies, approvals and your teams' news, even when the hub is closed.</p>
+           <div class="trow"><span>Club news, community posts and events</span><button class="tog ${m.doc.news !== false ? 'on' : ''}" id="pNews" aria-label="Club news"></button></div>
+           <button class="btn sm" id="pOff" style="margin-top:8px">Turn off on this ${m.doc.ua === 'Computer' ? 'computer' : 'phone'}</button>`
+        : `<p class="sm" style="margin:6px 0">Get a buzz when a moderator replies, your post goes live, or there's news for your teams. Works even when the hub is closed.</p><button class="btn g sm" id="pOn">Turn on phone notifications</button>`;
+    }
+    el.innerHTML = H.card('Phone notifications', body);
+    const q = s => el.querySelector(s);
+    if(q('#pOn')) q('#pOn').onclick = async () => { q('#pOn').disabled = true; try { await pushOn(true); H.toast('Phone notifications on'); } catch(e){ H.toast(e.message || 'Couldn\'t turn them on', 1) } draw() };
+    if(q('#pOff')) q('#pOff').onclick = async () => { await pushOff(); H.toast('Phone notifications off'); draw() };
+    if(q('#pNews')) q('#pNews').onclick = async () => { const m = await mySub(); if(!m || !m.doc) return; const v = !(m.doc.news !== false); await H.S.update('pushSubs', m.id, { news: v }).catch(() => {}); q('#pNews').classList.toggle('on', v) };
+  };
+  draw();
+}
+
 // light "push": while the hub is open, show a phone notification for anything new
 async function pollNew(){
   if(!H || !H.AUTH.uid || !('Notification' in window) || Notification.permission !== 'granted') return;
   const seen = H.lsGet('eanna-hub-notified', []);
   const notes = (await H.S.list('notes', [['to','==',H.AUTH.uid]]).catch(() => [])).filter(n => !n.read && !seen.includes(n.id));
-  for(const n of notes){ try { const reg = await navigator.serviceWorker?.getRegistration(); const o = { body: n.text, icon: 'assets/icon-192.png', data: { link: n.link } }; reg ? reg.showNotification('Éanna Hub', o) : new Notification('Éanna Hub', o) } catch(e){} seen.push(n.id) }
+  for(const n of notes){ try { const reg = await navigator.serviceWorker?.getRegistration(); const o = { body: n.text, icon: 'assets/icon-192.png', tag: 'n-' + n.id, data: { link: n.link } }; reg ? reg.showNotification('Éanna Hub', o) : new Notification('Éanna Hub', o) } catch(e){} seen.push(n.id) }
   H.lsSet('eanna-hub-notified', seen.slice(-200));
 }
 

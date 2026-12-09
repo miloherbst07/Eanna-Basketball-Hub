@@ -1,0 +1,33 @@
+name: Phone notifications
+
+# Sends the hub's phone notifications (tools/send_push.py). Free on a public repo.
+# Needs two secrets: FIREBASE_SERVICE_ACCOUNT and VAPID_PRIVATE_KEY. Without them it does nothing.
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: send-push
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: tools/push-requirements.txt
+      - run: pip install -q -r tools/push-requirements.txt
+      - name: Send phone notifications
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+        run: python3 tools/send_push.py

@@ -1,0 +1,269 @@
+#!/usr/bin/env python3
+"""Éanna Hub phone notifications sender.
+
+Runs every 5 minutes on GitHub Actions (.github/workflows/send-push.yml). It reads Firestore with the
+project's service account and sends Web Push messages to every phone that turned notifications on
+(pushSubs). Free: GitHub Actions on a public repo + the browsers' own push services.
+
+What gets pushed
+  1. Notes (the bell): replies, approvals, mutes... notes with pushed == false. Under-18s get them
+     from 08:00 to 22:00 (Dublin) only; the rest wait till morning.
+  2. Moderation: when something new is waiting (posts, answers, inbox, reports, photos, parent
+     checks), moderators get one summary push.
+  3. News: new live posts for your teams (always), club-wide posts, community posts and events (if
+     the phone has "Club news" on). Never between 22:00 and 08:00: those wait till morning.
+Children whose parent switched notifications off get nothing.
+
+Secrets (GitHub › Settings › Secrets and variables › Actions)
+  FIREBASE_SERVICE_ACCOUNT  the service account JSON for eanna-basketball-hub
+  VAPID_PRIVATE_KEY         private half of the push key (public half is pushKey in js/config.js)
+
+Run locally:  python3 tools/send_push.py --dry      (prints, sends nothing, saves nothing)
+"""
+import json, os, sys
+from datetime import datetime, timedelta, timezone
+
+try:
+    from zoneinfo import ZoneInfo
+    DUBLIN = ZoneInfo('Europe/Dublin')
+except Exception:  # pragma: no cover
+    DUBLIN = timezone.utc
+
+SITE = 'https://miloherbst07.github.io/Eanna-Basketball-Hub/'
+U18 = ('13-15', '16-17')
+NEWS_DAYS = 3          # only look at news from the last 3 days
+NOTE_DAYS = 2          # older unsent notes are marked done without a push
+MAX_NEWS_EACH = 3      # more than this in one run → one summary push instead
+CLUB_FEEDS = ('Whole club', 'Club', '')
+
+
+def iso(dt):
+    return dt.astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.000Z')
+
+
+def short(t, n=110):
+    t = ' '.join(str(t or '').split())
+    return t if len(t) <= n else t[:n - 1].rstrip() + '…'
+
+
+class FirestoreStore:
+    def __init__(self, sa_json):
+        import firebase_admin
+        from firebase_admin import credentials, firestore
+        info = json.loads(sa_json)
+        firebase_admin.initialize_app(credentials.Certificate(info))
+        self.db = firestore.client()
+
+    def all(self, col):
+        return [dict(d.to_dict() or {}, id=d.id) for d in self.db.collection(col).stream()]
+
+    def where(self, col, field, val):
+        from google.cloud.firestore_v1.base_query import FieldFilter
+        q = self.db.collection(col).where(filter=FieldFilter(field, '==', val))
+        return [dict(d.to_dict() or {}, id=d.id) for d in q.stream()]
+
+    def get(self, col, id):
+        d = self.db.collection(col).document(id).get()
+        return dict(d.to_dict() or {}, id=d.id) if d.exists else None
+
+    def set(self, col, id, data):
+        self.db.collection(col).document(id).set(data)
+
+    def update(self, col, id, data):
+        self.db.collection(col).document(id).update(data)
+
+    def delete(self, col, id):
+        self.db.collection(col).document(id).delete()
+
+
+class WebPushSender:
+    def __init__(self, private_key):
+        self.key = private_key
+
+    def send(self, sub_json, payload):
+        """Returns 'ok', 'gone' (subscription expired: delete it) or 'error'."""
+        from pywebpush import webpush, WebPushException
+        try:
+            webpush(subscription_info=json.loads(sub_json), data=json.dumps(payload), ttl=86400,
+                    vapid_private_key=self.key, vapid_claims={'sub': 'https://miloherbst07.github.io'})
+            return 'ok'
+        except WebPushException as e:
+            code = getattr(e.response, 'status_code', None)
+            print('  push failed', code, str(e)[:120])
+            return 'gone' if code in (404, 410) else 'error'
+        except Exception as e:  # bad subscription JSON etc.
+            print('  push failed', str(e)[:120])
+            return 'error'
+
+
+def run(store, sender, now=None, dry=False, log=print):
+    now = now or datetime.now(timezone.utc)
+    hour = now.astimezone(DUBLIN).hour
+    quiet = hour >= 22 or hour < 8
+    state = store.get('pushState', 'main')
+    first = state is None
+    state = state or {}
+    sent = {'notes': 0, 'mod': 0, 'news': 0, 'gone': 0}
+
+    subs = store.all('pushSubs')
+    by_uid, by_email = {}, {}
+    for s in subs:
+        by_uid.setdefault(s.get('uid'), []).append(s)
+        by_email.setdefault((s.get('email') or '').lower(), []).append(s)
+    users = {}
+    for uid in by_uid:
+        u = store.get('users', uid) if uid else None
+        if u:
+            users[uid] = u
+    blocked = set()
+    for uid, u in users.items():
+        if u.get('status') in ('frozen', 'pending-parent'):
+            blocked.add(uid)
+        elif u.get('age') == '13-15':
+            pr = store.get('parentReqs', uid)
+            if pr and (pr.get('controls') or {}).get('notify') is False:
+                blocked.add(uid)
+    is_u18 = lambda uid: (users.get(uid) or {}).get('age') in U18
+
+    def push(targets, payload):
+        n = 0
+        for s in targets:
+            if dry:
+                log(f"  → {s.get('ua', '?')} of {s.get('uid')}: {payload['title']} · {payload['body']}")
+                n += 1
+                continue
+            r = sender.send(s.get('sub'), payload)
+            if r == 'ok':
+                n += 1
+            elif r == 'gone':
+                store.delete('pushSubs', s['id'])
+                sent['gone'] += 1
+        return n
+
+    # 1. notes
+    old = iso(now - timedelta(days=NOTE_DAYS))
+    for n in store.where('notes', 'pushed', False):
+        to = n.get('to')
+        if (n.get('at') or '') < old or n.get('read'):
+            if not dry: store.update('notes', n['id'], {'pushed': True})
+            continue
+        if to in blocked:
+            if not dry: store.update('notes', n['id'], {'pushed': True})
+            continue
+        if quiet and is_u18(to):
+            continue  # waits till 08:00
+        if by_uid.get(to):
+            log(f"note {n['id']} → {to}")
+            if push(by_uid[to], {'title': 'Éanna Hub', 'body': short(n.get('text'), 160), 'link': n.get('link') or '#notes', 'tag': 'n-' + n['id']}):
+                sent['notes'] += 1
+        if not dry: store.update('notes', n['id'], {'pushed': True})
+
+    # 2. moderation queue
+    waiting = {}
+    for col, field, val, kind in (('posts', 'status', 'pending', 'mod'), ('answers', 'status', 'pending', 'mod'),
+                                  ('inbox', 'status', 'sent', 'mod'), ('reports', 'status', 'open', 'mod'),
+                                  ('parentReqs', 'status', 'check', 'acc')):
+        for d in store.where(col, field, val):
+            waiting[f'{col}/{d["id"]}'] = kind
+    for d in store.all('photoReqs'):
+        waiting[f'photoReqs/{d["id"]}'] = 'acc'
+    seen_mod = set(state.get('seenMod', []))
+    new = [k for k in waiting if k not in seen_mod]
+    if new and not first:
+        members = store.all('members')
+        legacy = {a['id'].lower() for a in store.all('admins') if a.get('role') == 'owner'}
+        for m in members:
+            email = m['id'].lower()
+            owner = m.get('owner') is True or email in legacy
+            perms = m.get('perms') or {}
+            mod = owner or perms.get('moderate') == 'all'
+            acc = owner or mod or perms.get('accounts') in ('all', 'teams')
+            mine = [k for k in new if (waiting[k] == 'mod' and mod) or (waiting[k] == 'acc' and acc)]
+            if not mine or not by_email.get(email):
+                continue
+            body = (f'{len(mine)} new things are waiting for a check' if len(mine) > 1 else '1 new thing is waiting for a check') + \
+                   f' · {len(waiting)} in the queue'
+            log(f'moderation → {email}: {len(mine)} new')
+            sent['mod'] += push(by_email[email], {'title': 'Moderation', 'body': body, 'link': '#admin/moderation', 'tag': 'mod'})
+    state['seenMod'] = sorted(waiting)
+
+    # 3. news
+    since = iso(now - timedelta(days=NEWS_DAYS))
+    items = []
+    for p in store.where('posts', 'status', 'live'):
+        if (p.get('created') or '') >= since:
+            club = p.get('feed') in CLUB_FEEDS
+            items.append({'key': 'posts/' + p['id'], 'by': p.get('authorUid'), 'team': None if club else p.get('feed'),
+                          'board': 'both', 'title': 'Club news' if club else f"{p.get('feed')} news",
+                          'body': short(p.get('text')), 'link': '#post/' + p['id']})
+    for c in store.all('cposts'):
+        if (c.get('created') or '') >= since:
+            t = {'question': 'New question', 'article': 'New article', 'update': 'Hub update', 'poll': 'New poll'}.get(c.get('type'), 'Community')
+            items.append({'key': 'cposts/' + c['id'], 'by': c.get('authorUid'), 'team': None, 'board': c.get('board') or 'both',
+                          'title': t, 'body': short(c.get('title') or c.get('body')), 'link': '#q/' + c['id']})
+    for e in store.all('events'):
+        if (e.get('created') or '') >= since:
+            items.append({'key': 'events/' + e['id'], 'by': None, 'team': None, 'board': 'both', 'title': 'New event',
+                          'body': short(' · '.join(x for x in (e.get('title'), e.get('date'), e.get('venue')) if x)), 'link': '#event/' + e['id']})
+    seen_news = set(state.get('seenNews', []))
+    fresh = [i for i in items if i['key'] not in seen_news]
+    if first:
+        seen_news |= {i['key'] for i in items}  # first run: don't announce what's already there
+    elif fresh and not quiet:
+        for uid, mysubs in by_uid.items():
+            if uid in blocked or uid not in users:
+                continue
+            u = users[uid]
+            teams = set(u.get('teams') or [])
+            u18 = is_u18(uid)
+            mine = []
+            for i in fresh:
+                if i['by'] == uid:
+                    continue
+                if i['board'] == 'u18' and not u18 or i['board'] == 'adults' and u18:
+                    continue
+                if i['team']:
+                    if i['team'] in teams:
+                        mine.append((i, mysubs))
+                else:
+                    news_subs = [s for s in mysubs if s.get('news') is not False]
+                    if news_subs:
+                        mine.append((i, news_subs))
+            if not mine:
+                continue
+            if len(mine) > MAX_NEWS_EACH:
+                targets = {s['id']: s for _, ss in mine for s in ss}.values()
+                log(f'news summary → {uid}: {len(mine)}')
+                sent['news'] += push(list(targets), {'title': 'Éanna Hub', 'body': f'{len(mine)} new posts and events in the club', 'link': '#club', 'tag': 'news'})
+            else:
+                for i, ss in mine:
+                    log(f"news {i['key']} → {uid}")
+                    sent['news'] += push(ss, {'title': i['title'], 'body': i['body'], 'link': i['link'], 'tag': i['key'].replace('/', '-')})
+        seen_news |= {i['key'] for i in fresh}
+    keep = {i['key'] for i in items}
+    state['seenNews'] = sorted(k for k in seen_news if k in keep)
+    state['at'] = iso(now)
+
+    if not dry:
+        store.set('pushState', 'main', state)
+    log(f"done: {sent['notes']} notes, {sent['mod']} moderation, {sent['news']} news pushes, {sent['gone']} expired phones removed"
+        + (' (quiet hours)' if quiet else '') + (' (first run: nothing old announced)' if first else ''))
+    return sent
+
+
+def main():
+    dry = '--dry' in sys.argv
+    sa = os.environ.get('FIREBASE_SERVICE_ACCOUNT')
+    key = os.environ.get('VAPID_PRIVATE_KEY')
+    if not sa:
+        print('FIREBASE_SERVICE_ACCOUNT secret is missing: add it in GitHub › Settings › Secrets › Actions. Nothing sent.')
+        return 0
+    if not key and not dry:
+        print('VAPID_PRIVATE_KEY secret is missing. Nothing sent.')
+        return 0
+    run(FirestoreStore(sa), WebPushSender(key), dry=dry)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

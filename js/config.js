@@ -21,6 +21,10 @@ window.HUB_CONFIG = {
   // In live mode the code is stored privately in Firebase (Admin › Settings).
   demoClubCode: "EANNA26",
 
+  // Phone notifications (Web Push). Public half of the push key; the private half is the
+  // VAPID_PRIVATE_KEY secret the sender (tools/send_push.py) uses on GitHub.
+  pushKey: "BA10qiicnGoeGh505x9dfHXIeURCUHpHAbpug5RCwahHcB6AAkr84HqNSPgDgPRDYB8yZRKKqO-KfeBIzMFPByI",
+
   clubName: "Éanna Basketball",
   season: "2026/27"
 };

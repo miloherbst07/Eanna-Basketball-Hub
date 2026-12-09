@@ -73,3 +73,17 @@ events, game days, newsletter, content pack, dashboard) and `sw.js` (install as 
 - **Registration list:** Admin › Accounts. Paste "child name, team, parent email" so parents can approve 13–15s on their own.
 - **Phone notifications:** in the hub (bell) now; pop-ups while the hub is open once someone allows them. Pushes to closed
   phones need a sender (a small Cloudflare Worker or GitHub Action with a Firebase service account), not built yet.
+
+## Phone notifications (Web Push)
+
+People turn them on from the bell › **Phone notifications** (iPhone: add the hub to the Home Screen first).
+Each phone is saved in `pushSubs`. Every 5 minutes `.github/workflows/send-push.yml` runs `tools/send_push.py`, which pushes:
+bell notes (replies, approvals), a summary to moderators when something new waits, and new team news / club news,
+community posts and events (club news only if the phone has "Club news" on). Under-18s get nothing 22:00–08:00, news waits
+till morning for everyone, and children whose parent switched notifications off get none.
+
+It needs two GitHub secrets (Settings › Secrets and variables › Actions):
+- `FIREBASE_SERVICE_ACCOUNT`: Firebase console › Project settings › Service accounts › Generate new private key (paste the whole JSON).
+- `VAPID_PRIVATE_KEY`: private half of the push key. The public half is `pushKey` in `js/config.js`. New key pair = everyone turns notifications on again.
+
+Test the sender without Firebase: `python3 tools/test_send_push.py`. Dry run against the real data: `python3 tools/send_push.py --dry`.
