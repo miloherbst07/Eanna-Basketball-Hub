@@ -275,3 +275,15 @@ canvas.slide{width:100%;max-width:360px;height:auto;border-radius:12px;box-shado
 .ansb.yes.on{background:var(--ok);border-color:var(--ok);color:#fff}.ansb.maybe.on{background:#f2b33d;border-color:#f2b33d;color:#2a1d00}.ansb.no.on{background:#d64545;border-color:#d64545;color:#fff}
 details.who summary{cursor:pointer;font-size:13px;color:var(--mut);list-style:none}details.who summary::-webkit-details-marker{display:none}details.who[open] summary{margin-bottom:4px}details.who div{margin-top:3px}
 .sqcard{border-left:4px solid var(--purple)}
+
+/* watch + support */
+.vgrid{display:grid;gap:12px}.vrow{display:grid;grid-auto-flow:column;grid-auto-columns:78%;gap:10px;overflow-x:auto;margin-top:8px;scroll-snap-type:x mandatory}.vrow .vcard{scroll-snap-align:start}
+.vcard{display:block;text-decoration:none;color:inherit;border-radius:16px;overflow:hidden;background:#fff;border:1px solid var(--line)}
+.vth{position:relative;aspect-ratio:16/9;background:#14133a;overflow:hidden}.vth img{width:100%;height:100%;object-fit:cover;display:block}
+.vph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}.vph span{font:900 60px var(--display);color:#fff;opacity:.9}
+.vpl{position:absolute;left:10px;top:10px;color:#fff;font:800 11px var(--display);letter-spacing:.08em;text-transform:uppercase;padding:5px 9px;border-radius:99px}
+.vplay{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:rgba(255,255,255,.92);color:var(--purple);display:flex;align-items:center;justify-content:center;font-size:22px;padding-left:4px}
+.vtx{padding:10px 12px 12px}.vtx b{display:block;font-size:16px;line-height:1.25}.vcard.big .vtx b{font-size:19px}
+.vsp{margin-top:6px;font-size:12px;color:var(--orange);text-transform:uppercase;letter-spacing:.06em}
+.supp-hero{background:var(--grad);color:#fff}.supp-hero b{display:block;font:900 26px var(--display);text-transform:uppercase;margin:4px 0}
+.offer .code{border:1.5px dashed var(--orange);background:#fff6f1;color:var(--orange);font:800 14px var(--display);letter-spacing:.08em;padding:6px 10px;border-radius:10px;cursor:pointer}

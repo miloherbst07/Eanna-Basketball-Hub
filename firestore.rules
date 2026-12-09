@@ -251,6 +251,21 @@ service cloud.firestore {
         && request.resource.data.sub is string && request.resource.data.sub.size() < 2000 && request.resource.data.news is bool;
     }
 
+    // Watch: club videos (links to YouTube / Instagram / TikTok). Anyone can read; anyone may add one tap to the counter.
+    match /videos/{id} {
+      allow read: if true;
+      allow create: if (hasTask('postArticles') || canAll('moderate') || canTeam('editFixtures', request.resource.data.team))
+        && request.resource.data.url is string && request.resource.data.url.matches('https://[^ ]+') && request.resource.data.taps == 0;
+      allow update: if ((hasTask('postArticles') || canAll('moderate')) && request.resource.data.url.matches('https://[^ ]+'))
+        || (changes(['taps']) && request.resource.data.taps == resource.data.get('taps', 0) + 1);
+      allow delete: if hasTask('postArticles') || canAll('moderate');
+    }
+    // Support the club: shop / tickets / membership links and partner offers
+    match /offers/{id} {
+      allow read: if true;
+      allow write: if hasTask('events') || canAll('moderate');
+    }
+
     // Team areas: training, who's going, team chat. "On the team" = the team is confirmed on the person's profile.
     function onTeam(t) { return signedIn() && exists(/databases/$(database)/documents/users/$(uid())) && t in userDoc(uid()).get('teams', []); }
     function teamStaff(t) { return canTeam('editFixtures', t) || canAll('moderate'); }

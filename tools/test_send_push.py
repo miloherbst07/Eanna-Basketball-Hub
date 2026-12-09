@@ -126,4 +126,10 @@ st.d['avail'] = {'t_t3_kid': {'item': 't_t3', 'uid': 'kid', 'ans': 'yes', 'team'
 s = FakeSender(); sp.run(st, s, now=DAY, log=lambda *a: None, games=games)
 check('no reminder once answered', not any(p['tag'] == 'rem-t_t3' for sb, p in s.out))
 
+# ---- new club video goes to everyone with club news on
+st = FakeStore(base); sp.run(st, FakeSender(), now=DAY, log=lambda *a: None)
+st.d['videos'] = {'v1': {'title': 'Highlights v Tralee', 'url': 'https://youtu.be/abcdefghijk', 'team': '', 'created': '2026-12-09T13:58:00.000Z', 'hidden': False, 'taps': 0}}
+s = FakeSender(); sp.run(st, s, now=DAY, log=lambda *a: None)
+check('new video pushed with a link to Watch', any(p['link'] == '#watch' and 'Tralee' in p['body'] for sb, p in s.out))
+
 print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)

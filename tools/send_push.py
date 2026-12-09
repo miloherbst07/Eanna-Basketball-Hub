@@ -237,6 +237,10 @@ def run(store, sender, now=None, dry=False, log=print, games=None):
         body = f"{when} at {t0.get('time') or 'TBC'}" + (f" · {t0.get('venue')}" if t0.get('venue') else '') + (f' · weekly for {len(ts)} weeks' if len(ts) > 1 else '')
         items.append({'key': 'training/' + t0['id'], 'by': None, 'team': team, 'board': 'both', 'title': f'{team}: training added',
                       'body': short(body + '. Are you going?'), 'link': '#squad/' + quote(team)})
+    for v in store.all('videos'):
+        if (v.get('created') or '') >= since and not v.get('hidden'):
+            items.append({'key': 'videos/' + v['id'], 'by': None, 'team': v.get('team') or None, 'board': 'both',
+                          'title': ('🎬 New video' + (f" · {v.get('team')}" if v.get('team') else '')), 'body': short(v.get('title') or ''), 'link': '#watch'})
     seen_news = set(state.get('seenNews', []))
     fresh = [i for i in items if i['key'] not in seen_news]
     if first:
