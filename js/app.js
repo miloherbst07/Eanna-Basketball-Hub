@@ -90,8 +90,9 @@ function setHead(title, sub, back){
   $('#head').innerHTML = `${back ? `<a class="back" href="${back}" aria-label="Back">‹</a>` : `<img class="crest" src="assets/crest-dark.png" alt="Éanna Basketball">`}
     <div class="t"><h1>${esc(title)}</h1>${sub?`<small>${esc(sub)}</small>`:''}</div>${S && S.mode==='demo' ? '<span class="demo" title="Demo mode: saved in this browser only">DEMO</span>' : ''}`;
   document.title = title === 'Éanna Hub' ? 'Éanna Hub' : `${title} · Éanna Hub`;
+  (window.HubPlugins || []).forEach(p => { if(p.head) try { p.head($('#head')) } catch(e){ console.warn(e) } });
 }
-const TABS = [['home','Home','M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z'],['results','Results','M4 20V10M10 20V4M16 20v-7M22 20H2'],['teams','Teams','M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM2 12h20M12 2c3 3 3 17 0 20M12 2c-3 3-3 17 0 20'],['fixtures','Fixtures','M4 5h16v15H4zM4 10h16M9 3v4M15 3v4'],['more','More','M5 12h.01M12 12h.01M19 12h.01']];
+const TABS = [['home','Home','M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z'],['results','Results','M4 20V10M10 20V4M16 20v-7M22 20H2'],['teams','Teams','M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM2 12h20M12 2c3 3 3 17 0 20M12 2c-3 3-3 17 0 20'],['fixtures','Fixtures','M4 5h16v15H4zM4 10h16M9 3v4M15 3v4'],['club','Club','M4 5h16v11H10l-5 4v-4H4zM8 9h8M8 12h5'],['more','More','M5 12h.01M12 12h.01M19 12h.01']];
 function setTab(r){ $('#tabs').innerHTML = TABS.map(t => `<a href="#${t[0]}" class="${t[0]===r?'on':''}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${t[2]}"/></svg><span class="t">${t[1]}</span></a>`).join('') }
 
 /* ---------- box scores ---------- */
@@ -383,7 +384,7 @@ V.more = () => {
   $('#view').innerHTML = `
     ${can('sendSheets') ? `<a class="cd row" href="#submit" style="text-decoration:none;color:inherit"><span class="ball">✎</span><div class="f"><b>Send a score-sheet</b><div class="sm mut">${AUTH.owner || (AUTH.perms||{}).sendSheets==='all' ? 'Any team' : esc((AUTH.teams||[]).join(', '))}</div></div><span class="mut">›</span></a>` : ''}
     <a class="cd row" href="#admin" style="text-decoration:none;color:inherit"><img src="assets/crest.png" alt="" style="width:34px;height:34px;object-fit:contain"><div class="f"><b>${AUTH.email ? 'Club tools' : 'Coaches &amp; staff sign in'}</b><div class="sm mut">${AUTH.email ? 'Signed in as ' + esc(AUTH.name || AUTH.email) : 'For coaches, managers, committee and moderators'}</div></div><span class="mut">›</span></a>
-    <a class="cd row" href="preview.html" style="text-decoration:none;color:inherit"><span class="ball">★</span><div class="f"><b>What's coming to the hub</b><div class="sm mut">Preview of the full app: news, community, staff rooms, events, game days and more</div></div><span class="mut">›</span></a>
+    <a class="cd row" href="preview.html" style="text-decoration:none;color:inherit"><span class="ball">★</span><div class="f"><b>Tour of the hub</b><div class="sm mut">Every screen of the app with example data, plus what it's for</div></div><span class="mut">›</span></a>
     ${card('Add the hub to your phone', `<div class="sm" style="margin-top:6px"><b>iPhone:</b> open this page in Safari, tap <b>Share</b>, then <b>Add to Home Screen</b>.<br><b>Android:</b> open it in Chrome, tap the <b>⋮</b> menu, then <b>Install app</b> or <b>Add to Home screen</b>.</div>`)}
     ${card('Where the fixtures come from', `<div class="sm" style="margin-top:6px">Dublin leagues and cups from the <a href="https://bi.comortais.com/competitionstabs.aspx?oid=1006" target="_blank" rel="noopener">DMBB</a> and <a href="https://bi.comortais.com/competitionstabs.aspx?oid=1015" target="_blank" rel="noopener">DLBB</a> sites. National games from <a href="https://ireland.basketball/NationalLeagueFixtures" target="_blank" rel="noopener">Basketball Ireland</a>.${upd?` Last updated ${upd}.`:''} Player points come from score-sheets sent in by coaches.</div>`)}
     ${card('Privacy', `<div class="sm" style="margin-top:6px">The hub doesn't collect dates of birth, addresses or phone numbers. Underage players who don't score aren't listed, and each age group can be set to show results only. Score-sheet photos are only seen by moderators. To have a player's name removed, contact the club.</div>`)}
@@ -516,11 +517,12 @@ V.admin = async (sub, arg) => {
   if(!AUTH.admin){ return }
   const subs = can('approveSheets') ? await S.listSubmissions() : [];
   const pending = subs.filter(s => s.status === 'pending');
-  const tabs = [['queue',`Score-sheets${pending.length?` (${pending.length})`:''}`,'approveSheets'],['fixtures','Fixtures','editFixtures'],['rosters','Rosters','rosters'],['underage','Underage','underage'],['carousel','Carousel','carousel'],['members','Members','members'],['roles','Roles','owner'],['settings','Settings','any']].filter(t => t[2]==='any' || (t[2]==='owner' ? AUTH.owner : can(t[2])));
+  const tabs = [['queue',`Score-sheets${pending.length?` (${pending.length})`:''}`,'approveSheets'],['fixtures','Fixtures','editFixtures'],['rosters','Rosters','rosters'],['underage','Underage','underage'],['carousel','Carousel','carousel'],['members','Members','members'],['roles','Roles','owner'],...PLUG.flatMap(p => (p.adminTabs ? p.adminTabs() : []).map(t => [t[0], t[1], t[2]])),['settings','Settings','any']].filter(t => t[2]==='any' || (t[2]==='owner' ? AUTH.owner : can(t[2])));
   if(sub === 'sheet' && !can('approveSheets')) sub = tabs[0][0];
   if(!tabs.find(t => t[0] === (sub==='sheet'?'queue':sub))) sub = tabs[0][0];
   const nav = `<nav class="atabs">${tabs.map(t=>`<a href="#admin/${t[0]}" class="${(sub==='sheet'?'queue':sub)===t[0]?'on':''}">${t[1]}</a>`).join('')}</nav>`;
   $('#view').classList.toggle('wide', sub === 'carousel');
+  for(const p of PLUG){ const t = (p.adminTabs ? p.adminTabs() : []).find(t => t[0] === sub); if(t){ await t[3](nav, arg); return } }
   if(sub === 'queue'){
     const done = subs.filter(s => s.status !== 'pending').slice(0, 15);
     const item = s => { const tot = (s.lines||[]).reduce((a,l)=>a+(+l.pts||0),0); return `<a class="cd qitem" href="#admin/sheet/${encodeURIComponent(s.id)}" style="border-left-color:${s.status==='pending'?'var(--orange)':s.status==='approved'?'var(--ok)':'var(--no)'}"><div class="row sp"><b>${esc(s.team)} v ${esc(oname(s.o))}</b><span class="pill ${s.status==='pending'?'p-warn':s.status==='approved'?'p-ok':'p-no'}">${s.status==='pending'?'Waiting':s.status==='approved'?'Live':'Rejected'}</span></div><div class="sm mut">${s.d?fmtDate(s.d):''} · ${s.us}–${s.th} · sent by ${esc(s.by)}${s.example?' · example':''}</div>${tot!==+s.us?`<div class="sm" style="color:var(--warn);margin-top:3px">Players add up to ${tot}, score says ${s.us}</div>`:''}</a>` };
@@ -856,7 +858,8 @@ async function route(){
   const h = decodeURIComponent(location.hash.slice(1) || 'home');
   const [r, a, b] = h.split('/');
   $('#view').classList.remove('wide');
-  setTab(['home','results','teams','fixtures'].includes(r) ? r : r==='game' ? 'results' : (r==='team'||r==='player') ? 'teams' : 'more');
+  const ptab = (PLUG.find(p => (p.routes || []).includes(r) && p.tab) || {}).tab;
+  setTab(['home','results','teams','fixtures','club'].includes(r) ? r : r==='game' ? 'results' : (r==='team'||r==='player') ? 'teams' : ptab || 'more');
   window.scrollTo(0, 0);
   try {
     if(r === 'game') V.game(h.slice(5));
@@ -864,7 +867,8 @@ async function route(){
     else if(r === 'player'){ const i = h.lastIndexOf('/'); V.player(h.slice(7, i), h.slice(i+1)) }
     else if(r === 'submit') await V.submit(a ? h.slice(7) : null);
     else if(r === 'admin') await V.admin(a, b ? h.split('/').slice(2).join('/') : undefined);
-    else (V[r] || V.home)();
+    else if(V[r]) await V[r](a, b ? h.split('/').slice(2).join('/') : undefined);
+    else V.home();
   } catch(e){ console.error(e); $('#view').innerHTML = `<div class="empty"><b>Something went wrong</b>${esc(e.message)}</div>` }
 }
 
@@ -895,6 +899,11 @@ async function seedDemo(){
   await S.signOut();
 }
 
+/* ---------- plugins (js/social.js): community, accounts, news ---------- */
+const PLUG = window.HubPlugins = window.HubPlugins || [];
+window.Hub = { V, $, $$, esc, card, toast, setHead, fmtDate, lsGet, lsSet, shrinkImage, route, can, allTeams, isSenior, ageOf, groupOf, GROUPS, crest, oname, gameKey, played,
+  get S(){ return S }, get AUTH(){ return AUTH }, get G(){ return G }, get BOXES(){ return BOXES }, get TODAY(){ return TODAY }, get DATA(){ return DATA } };
+
 /* ---------- start ---------- */
 // Never let a slow or unreachable database hold up the public pages
 const within = (p, ms, fallback) => Promise.race([p, new Promise(r => setTimeout(() => r(fallback), ms))]);
@@ -913,7 +922,12 @@ const within = (p, ms, fallback) => Promise.race([p, new Promise(r => setTimeout
     G.forEach(g => { g.boardScore = typeof g.us === 'number' });
     await seedDemo();
     await loadBoxes();
-    S.onAuth(a => { const was = AUTH.admin; AUTH = a; if(was !== a.admin && location.hash.startsWith('#admin')) route() });
+    for(const p of PLUG) if(p.start) { try { await p.start() } catch(e){ console.warn('plugin start', e) } }
+    S.onAuth(async a => { const was = AUTH.admin, wasE = AUTH.email; AUTH = a;
+      for(const p of PLUG) if(p.onAuth) { try { await p.onAuth(a) } catch(e){ console.warn('plugin auth', e) } }
+      const h = location.hash.slice(1).split('/')[0];
+      if((was !== a.admin && h === 'admin') || (wasE !== a.email && PLUG.some(p => (p.routes || []).includes(h)))) route();
+      if(wasE !== a.email && (h === 'more' || h === 'home' || h === '')) route() });
     window.addEventListener('hashchange', route);
     route();
   } catch(e){

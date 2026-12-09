@@ -59,3 +59,17 @@ Tell DMBB, DLBB and Basketball Ireland that the hub does this weekly.
 - No dates of birth, addresses or phone numbers are collected.
 - Rosters, the club code and score-sheet photos are moderator-only.
 - Public box scores are built at approval time with the underage rules already applied, so hidden names never reach the public side.
+
+
+## Stage 2 and 3 (December 2026): accounts, news, community, club
+
+The hub is now a full club app. New files: `js/social.js` (sign-up, profiles, parent approval), `js/news.js` (team news),
+`js/community.js` (community feed, Ask the moderators, Moderation tab), `js/club.js` (Club tab, notification bell, staff rooms,
+events, game days, newsletter, content pack, dashboard) and `sw.js` (install as an app, works offline).
+
+- **Try everything safely:** add `?demo` to the address. Demo data stays in that browser. Sign in as any test email from Join the hub.
+- **Security rules:** `firestore.rules` has every rule. It was published in Firebase on 9 Dec 2026; publish again after any change.
+- **Roles grid:** new tasks Approve accounts, Moderate posts, Post articles, Events, Club dashboard.
+- **Registration list:** Admin › Accounts. Paste "child name, team, parent email" so parents can approve 13–15s on their own.
+- **Phone notifications:** in the hub (bell) now; pop-ups while the hub is open once someone allows them. Pushes to closed
+  phones need a sender (a small Cloudflare Worker or GitHub Action with a Firebase service account), not built yet.

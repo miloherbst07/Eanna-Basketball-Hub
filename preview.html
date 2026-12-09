@@ -335,6 +335,16 @@ tr.flag td{background:#fff5e8}
 .req{display:grid;gap:5px}.req .rep{border-left:3px solid var(--purple);padding:4px 8px;background:#f6f1ff;border-radius:0 8px 8px 0}
 .qitem.help{border-left-color:#e07a4e}
 .pfpic{width:40px;height:40px;font-size:13px;background-size:cover!important;background-position:center!important}
+.phr{display:grid;gap:5px}
+.phbtn{justify-self:start;font-size:10.5px;font-weight:700;color:var(--purple);background:#f3eefc;border:1px solid #e2d8f7;border-radius:999px;padding:3px 9px}
+.phlist{display:flex;flex-wrap:wrap;gap:4px}
+.phlist button{font-size:10.5px;font-weight:700;border-radius:999px;padding:3px 8px;background:var(--a-soft);border:1px solid var(--a-line)}
+.phlist button:active{transform:scale(.95)}
+.phsent{display:flex;flex-wrap:wrap;gap:4px}
+.phs{font-size:10.5px;background:#fff7f2;border:1px solid #f6dccd;border-radius:10px;padding:2px 7px}
+.phs.me{background:#efe9fb;border-color:#dcd0f6}
+.phrow{display:flex;gap:6px;align-items:center}.phrow input{flex:1;min-width:0;border:1px solid var(--a-line);border-radius:9px;padding:6px 8px;font:inherit;font-size:12px;background:var(--a-soft)}
+.phrow button{color:var(--no);font-weight:800;padding:2px 6px}
 .empty{text-align:center;color:var(--a-mut);padding:16px 6px}
 .empty b{display:block;font-family:var(--display);color:var(--a-ink);font-size:13px;margin-bottom:3px}
 
@@ -480,6 +490,21 @@ body{margin:0}
 .pv-bar a{color:#fff;text-decoration:none;background:rgba(255,255,255,.14);border-radius:999px;padding:6px 12px;font-weight:700}
 .nav{top:42px}
 .qs,.fab,#modal{display:none!important}
+.page{overflow-x:clip}
+.why{max-width:1240px;margin:0 auto;padding:34px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px))}
+.why h2{font-family:var(--display);font-weight:900;text-transform:uppercase;font-size:clamp(24px,3.4vw,34px);line-height:1.05;margin:0 0 8px;color:var(--head)}
+.why .k{font-family:var(--display);font-weight:700;font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:var(--accent);margin-bottom:8px}
+.why .lede{max-width:70ch;color:var(--muted);font-size:17px;margin:0 0 18px}
+.why-g{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.why-c{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+.why-c h3{font-family:var(--display);font-weight:800;font-size:15px;margin:0 0 8px;color:var(--ink)}
+.why-c ul{margin:0;padding-left:18px;color:var(--muted);font-size:15px}.why-c li{margin:4px 0}
+.why-c.cost{background:var(--grad);border:0;color:#fff}.why-c.cost h3{color:#fff}
+.why-c.cost .big{font-family:var(--num);font-size:56px;line-height:1}
+.why-c.cost table{width:100%;border-collapse:collapse;font-size:14px}.why-c.cost td{padding:5px 0;border-bottom:1px solid rgba(255,255,255,.2)}.why-c.cost td:last-child{text-align:right;font-weight:700;white-space:nowrap;padding-left:8px}
+.why-try{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:16px 0 6px;padding:14px 16px;border-radius:16px;background:var(--bg2);border:1px solid var(--line);font-size:15px;color:var(--ink)}
+.why-try a{font-family:var(--display);font-weight:800;font-size:12px;letter-spacing:.06em;text-transform:uppercase;text-decoration:none;color:#fff;background:linear-gradient(180deg,#e07a4e,#c2562b);border-radius:999px;padding:9px 15px}
+@media (max-width:860px){.why-g{grid-template-columns:1fr}}
 </style>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -519,8 +544,29 @@ body{margin:0}
   </div>
 </header>
 
+<section class="why" id="why" aria-labelledby="whyh">
+  <div class="k">What the hub is for</div>
+  <h2 id="whyh">One home for every Éanna team</h2>
+  <p class="lede">More than 40 Éanna teams play every week, but most of what happens on court never reaches the rest of the club. Score-sheets stay in coaches' bags, results are spread over three league sites and often late, and shout-outs rely on someone chasing coaches. The hub brings it all into one place, on any phone or computer, with nothing to download.</p>
+  <div class="why-g">
+    <div class="why-c"><h3>What it does</h3><ul>
+      <li>Every team's fixtures and results, pulled from DMBB, DLBB and Basketball Ireland every morning (762 games this season)</li>
+      <li>Coaches send in the score-sheet in about a minute. The hub checks the points add up, and a moderator approves it.</li>
+      <li>Weekly top performers, men and women, and an Instagram carousel that builds itself</li>
+      <li>Team news, a moderated community, game day pages, events and a dashboard for the committee</li></ul></div>
+    <div class="why-c"><h3>Why it works</h3><ul>
+      <li><b>Runs itself:</b> fixtures and results update automatically, even when nobody's at a laptop</li>
+      <li><b>Little work for coaches:</b> one short score-sheet after each game</li>
+      <li><b>Safe for kids:</b> the club chooses what underage stats show, there are no underage photos, parents approve under-16s, and the under-18 board is checked first</li>
+      <li><b>Moderated:</b> every change is logged, and only the club owner makes someone a moderator</li>
+      <li><b>Good for sponsors:</b> Griffith College and UPMC SSC appear on every page and every carousel slide</li></ul></div>
+    <div class="why-c cost"><h3>What it costs</h3><div class="big">€0</div><div style="opacity:.9;font-size:14px;margin:2px 0 10px">to run today, on free plans from Google and GitHub</div>
+      <table><tr><td>Website, results, score-sheets, daily updates</td><td>Free</td></tr><tr><td>Notifications inside the hub</td><td>Free</td></tr><tr><td>Instant phone notifications (optional)</td><td>Likely €0, card on file</td></tr><tr><td>AI reads score-sheet photos (future add-on)</td><td>~€30–60 a season</td></tr><tr><td>App Store and Google Play apps (optional, later)</td><td>€99/yr + $25 once</td></tr></table></div>
+  </div>
+  <div class="why-try"><span><b>Live now:</b> results, fixtures, score-sheets, top performers and the carousel. The rest of this page shows what's coming. Tap through the phones below, or try the real thing:</span><a href="./?demo">Try the demo</a></div>
+</section>
 <nav class="nav" aria-label="Sections"><div class="nav-in">
-  <a href="#s1"><b>1</b>Home</a><a href="#s2"><b>2</b>Results</a><a href="#s3"><b>3</b>Teams</a><a href="#s4"><b>4</b>Score-sheets</a><a href="#s5"><b>5</b>News</a><a href="#s6"><b>6</b>Community</a><a href="#s7"><b>7</b>Staff rooms</a><a href="#s8"><b>8</b>Sign-up</a><a href="#s9"><b>9</b>Notifications</a><a href="#s10"><b>10</b>Moderation</a><a href="#s11"><b>11</b>Admin</a><a href="#s12"><b>12</b>Content pack</a><a href="#s13"><b>13</b>Game day</a><a href="#s14"><b>14</b>Fixtures</a><a href="#s15"><b>15</b>Events</a><a href="#s16"><b>16</b>Club dashboard</a>
+  <a href="#why"><b>★</b>Why the hub</a><a href="#s1"><b>1</b>Home</a><a href="#s2"><b>2</b>Results</a><a href="#s3"><b>3</b>Teams</a><a href="#s4"><b>4</b>Score-sheets</a><a href="#s5"><b>5</b>News</a><a href="#s6"><b>6</b>Community</a><a href="#s7"><b>7</b>Staff rooms</a><a href="#s8"><b>8</b>Sign-up</a><a href="#s9"><b>9</b>Notifications</a><a href="#s10"><b>10</b>Moderation</a><a href="#s11"><b>11</b>Admin</a><a href="#s12"><b>12</b>Content pack</a><a href="#s13"><b>13</b>Game day</a><a href="#s14"><b>14</b>Fixtures</a><a href="#s15"><b>15</b>Events</a><a href="#s16"><b>16</b>Club dashboard</a>
 </div></nav>
 
 <div class="page">
@@ -726,7 +772,7 @@ body{margin:0}
     <div class="kick"><span class="n">04</span>Section</div>
     <h2>Score-sheet upload</h2>
     <p>Coaches and managers only. About a minute after the game.</p>
-    <ul><li>Pick the game and add the final score</li><li><b>Today's numbers:</b> the team is filled in with last game's numbers. Change anyone who wore a different kit.</li><li>Type each player's points from the sheet. The hub checks they add up to the final score.</li><li>Points always stay with the player, whatever number they wore. Players playing up from another team can be added.</li><li>A photo of the sheet can go with it, for the moderator only. Then it waits for a moderator.</li></ul>
+    <ul><li>Pick the game and add the final score</li><li><b>Today's numbers:</b> the team is filled in with last game's numbers. Change anyone who wore a different kit.</li><li>Type each player's points from the sheet. The hub checks they add up to the final score.</li><li>Points always stay with the player, whatever number they wore. Players playing up from another team can be added.</li><li>A photo of the sheet can go with it, for the moderator only. Then it waits for a moderator.</li><li><b>Future add-on:</b> AI reads the photo and fills in the numbers and points for the coach to check. About 2–4 cent a sheet, only if the committee approves a small budget.</li></ul>
     <div class="qs"><h3>Your answers</h3>
       <label><span>Should the coach check the points, or only the moderator?</span><textarea class="ans" id="q4a" data-q="4 Score-sheets · Who checks the points?"></textarea></label>
       <label><span>Add a "player of the game" pick here?</span><textarea class="ans" id="q4b" data-q="4 Score-sheets · Player of the game pick?"></textarea></label>
@@ -744,6 +790,23 @@ body{margin:0}
             <div class="row" style="gap:6px"><label class="fld f"><span>Éanna</span><input id="usA" value="70" inputmode="numeric"></label><label class="fld f"><span>St Vincent's</span><input id="usB" value="58" inputmode="numeric"></label></div>
             <div class="cd row sm"><div class="ph-img k" style="width:30px;height:30px;flex:none"></div><span class="f">Photo of the score-sheet (optional, moderators only)</span><span class="pill p-pu">Added</span></div>
             <button class="btn" data-go="nums">Next: today's numbers</button>
+            <button class="btn g" data-go="ai">✨ Read the photo for me <span class="pill p-or" style="margin-left:4px">Future add-on</span></button>
+          </div>
+        </div>
+        <div class="scr" data-s="ai">
+          <div class="top"><div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+            <div class="ah"><button class="back" data-go="snap" aria-label="Back">‹</button><div class="t">Reading the sheet<small>Optional add-on · not switched on yet</small></div></div><div class="grain w"></div></div>
+          <div class="bd">
+            <div class="sheetimg"><div class="cols"><div></div><div></div></div><span class="ink" style="left:24px;top:40px">7 · 4 · 12 · 9</span><span class="ink" style="left:150px;top:60px">70 – 58</span><span class="ink" style="left:30px;top:96px">15 · 5 · 4 · 7</span><div class="scanline"></div></div>
+            <div id="aiState" class="banner b-pu">Reading player numbers and counting each basket in the running score…</div>
+            <div class="cd" id="aiFound" hidden style="display:grid;gap:4px">
+              <div class="lbl">Found on the sheet</div>
+              <div class="sm">7 players · Éanna 70, St Vincent's 58</div>
+              <div class="sm"><span class="pill p-warn">Check</span> Oisín B. #4: 10 or 12? The handwriting is unclear</div>
+              <div class="sm"><span class="pill p-warn">Check</span> Seán R. wore <b>#8</b> today (usually #7)</div>
+            </div>
+            <div class="banner b-warn" style="font-size:10.5px">Future idea for the committee. AI reads the photo and fills in the next two screens. The coach still checks everything. About 2–4 cent a sheet (roughly €30–60 a season) with a monthly spend cap. If it's off or unavailable, coaches type the points as now.</div>
+            <button class="btn" id="aiUse" data-go="nums" hidden>Use what it read</button>
           </div>
         </div>
         <div class="scr" data-s="nums">
@@ -779,7 +842,7 @@ body{margin:0}
         </div>
         <div class="toast"></div>
       </div></div>
-      <div class="chips" data-for="p4"><button class="on" data-go="snap">1 · Game</button><button data-go="nums">2 · Numbers</button><button data-go="check">3 · Points</button><button data-go="sent">Done</button></div>
+      <div class="chips" data-for="p4"><button class="on" data-go="snap">1 · Game</button><button data-go="ai">✨ Photo reading (future)</button><button data-go="nums">2 · Numbers</button><button data-go="check">3 · Points</button><button data-go="sent">Done</button></div>
       <div class="tip">Change Seán's number, then fix Oisín's points (10, not 12) so they add up to 70</div>
     </div>
   </div>
@@ -790,7 +853,7 @@ body{margin:0}
   <div class="notes">
     <div class="kick"><span class="n">05</span>Section</div>
     <h2>News &amp; photos</h2>
-    <ul><li>A club feed and a feed for each team</li><li>Birthdays, exams, milestones, wins, welcomes</li><li>Reactions only, no comments</li><li>Every post is approved first. Underage photos can be members only.</li></ul>
+    <ul><li>A club feed and a feed for each team</li><li>Birthdays, exams, milestones, wins, welcomes</li><li>Replies are 4 reactions plus up to 10 set phrases, with no free-text comments. That keeps every reply positive.</li><li>Moderators add, remove and change the set phrases at any time</li><li>Every post is approved first (the media team can skip this). No photos of under-18s.</li></ul>
     <div class="qs"><h3>Your answers</h3>
       <label><span>Which reactions (up to 4)?</span><textarea class="ans" id="q5a" data-q="5 News · Which reactions?"></textarea></label>
       <label><span>Should the media team post without approval?</span><textarea class="ans" id="q5b" data-q="5 News · Media team skips approval?"></textarea></label>
@@ -808,13 +871,13 @@ body{margin:0}
               <div class="cd" style="display:grid;gap:7px">
                 <div class="row"><div class="ava c">GM</div><div class="f"><b>Gráinne</b> <span class="pill p-ok">Coach ✓</span><div class="sm mut">U16 Girls · 2h</div></div><span class="pill p-pu">Birthday</span></div>
                 <div>Happy 16th birthday to Ciara! Have a great day.</div>
-                <div class="rxs"><button class="rx" data-c="24">🎉 <b>24</b></button><button class="rx" data-c="9">👏 <b>9</b></button><button class="rx" data-c="4">🏀 <b>4</b></button></div>
+                <div class="rxs"><button class="rx" data-c="24">🎉 <b>24</b></button><button class="rx" data-c="9">👏 <b>9</b></button><button class="rx" data-c="4">🏀 <b>4</b></button></div><div class="phr"><button class="phbtn" data-act="phOpen">💬 Send a phrase</button><div class="phlist" hidden></div><div class="phsent"><span class="phs"><b>sineadk</b> Happy birthday! 🎂</span><span class="phs"><b>tom_k</b> So proud of you 💜</span></div></div>
               </div>
               <div class="cd" style="display:grid;gap:7px">
                 <div class="row"><img src="assets/crest.png" alt="" style="width:28px;height:28px;object-fit:contain"><div class="f"><b>Éanna Basketball</b> <span class="pill p-gr">Admin</span><div class="sm mut">Club · Yesterday</div></div><span class="pill p-or">Milestone</span></div>
                 <div class="ph-img cr" style="height:96px"></div>
                 <div>Dean Kiernan passes 1,000 Super League points</div>
-                <div class="rxs"><button class="rx" data-c="61">👏 <b>61</b></button><button class="rx" data-c="33">🏀 <b>33</b></button><button class="rx" data-c="12">🔥 <b>12</b></button></div>
+                <div class="rxs"><button class="rx" data-c="61">👏 <b>61</b></button><button class="rx" data-c="33">🏀 <b>33</b></button><button class="rx" data-c="12">🔥 <b>12</b></button></div><div class="phr"><button class="phbtn" data-act="phOpen">💬 Send a phrase</button><div class="phlist" hidden></div><div class="phsent"></div></div>
               </div>
             </div>
             <div data-pane="nf:t" hidden style="display:grid;gap:9px">
@@ -833,12 +896,24 @@ body{margin:0}
           <div class="bd">
             <label class="fld"><span>Team</span><select id="npTeam"><option>U14 Boys</option><option>U16 Girls</option><option>Super League Men</option><option>Whole club</option></select></label>
             <div class="tags" id="npTags"><button data-act="tag">Birthday</button><button class="on" data-act="tag">Achievement</button><button data-act="tag">Milestone</button><button data-act="tag">Win</button><button data-act="tag">Welcome</button></div>
+            <div class="lbl">Quick phrases · tap to add</div>
+            <div class="tags" id="npPhr"></div>
             <label class="fld"><span>Your post</span><textarea id="npText" rows="3">Huge congrats to the lads who passed their Junior Cert maths with flying colours</textarea></label>
             <div class="gal"><div class="ph-img o"></div><div class="ph-img"></div><div class="cd" style="display:grid;place-items:center;padding:0;font-size:20px;color:var(--a-mut)">＋</div></div>
-            <div class="banner b-warn">Underage photo: tick to confirm everyone in it has photo consent.</div>
-            <div class="trow"><span>Everyone in the photo has consent</span><button class="tog on" data-t="consent" aria-label="Consent"></button></div>
+            <div class="banner b-warn">No photos of under-18s in the hub. Tick to confirm.</div>
+            <div class="trow"><span>No under-18s in these photos</span><button class="tog on" data-t="consent" aria-label="No under-18s in these photos"></button></div>
             <div class="trow"><span>Members only (hide from public)</span><button class="tog on" data-t="mo" aria-label="Members only"></button></div>
             <button class="btn" data-act="post">Send for approval</button>
+          </div>
+        </div>
+        <div class="scr" data-s="phr">
+          <div class="top"><div class="sb"><span>9:41</span><span>5G ▮▮▮</span></div>
+            <div class="ah"><button class="back" data-go="feed" aria-label="Back">‹</button><div class="t">Set phrases<small id="phCount">Moderators · up to 10</small></div></div><div class="grain w"></div></div>
+          <div class="bd">
+            <div class="banner b-pu">People reply to posts and announcements with these, so every reply stays positive. Edit, remove or add your own.</div>
+            <div class="cd" id="phEdit" style="display:grid;gap:6px"></div>
+            <button class="btn g" data-act="phAdd" id="phAddBtn">+ Add a phrase</button>
+            <button class="btn" data-act="phSave">Save phrases</button>
           </div>
         </div>
         <div class="scr" data-s="posted">
@@ -853,8 +928,8 @@ body{margin:0}
         </div>
         <div class="toast"></div>
       </div></div>
-      <div class="chips" data-for="p5"><button class="on" data-go="feed">Feed</button><button data-go="new">Write a post</button><button data-go="posted">Sent</button></div>
-      <div class="tip">Tap a reaction, then write a post</div>
+      <div class="chips" data-for="p5"><button class="on" data-go="feed">Feed</button><button data-go="new">Write a post</button><button data-go="phr">Set phrases (moderators)</button><button data-go="posted">Sent</button></div>
+      <div class="tip">Send a phrase on a post, then change the phrases as a moderator</div>
     </div>
   </div>
 </section>
@@ -1648,6 +1723,13 @@ document.addEventListener('input',e=>{
 });
 
 hooks['p4:check']=renderChk;hooks['p4:nums']=renderNums;
+/* news: set phrases, editable by moderators */
+let phrases=['Congrats! 🎉','Well deserved 👏','Happy birthday! 🎂','So proud of you 💜','Great win! 🏀','Brilliant work 🔥','Welcome to Éanna! 👋','Best of luck! 🍀','Massive effort 💪','Up Éanna! 🧡'],phDraft=[...phrases];
+function renderPhEdit(){$('#phEdit').innerHTML=phDraft.map((t,i)=>`<div class="phrow"><input value="${esc(t)}" data-i="${i}" maxlength="40" aria-label="Phrase ${i+1}"><button data-act="phDel" data-i="${i}" aria-label="Remove">✕</button></div>`).join('')||'<div class="sm mut">No phrases. Add one below.</div>';$('#phCount').textContent=`${phDraft.length} of 10 · moderators only`;$('#phAddBtn').style.opacity=phDraft.length>=10?.4:1}
+function renderNpPhr(){$('#npPhr').innerHTML=phrases.map((t,i)=>`<button data-act="npPhr" data-i="${i}">${esc(t)}</button>`).join('')}
+document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#phEdit')&&e.target.dataset.i!==undefined)phDraft[+e.target.dataset.i]=e.target.value});
+hooks['p5:phr']=()=>{phDraft=[...phrases];renderPhEdit()};hooks['p5:new']=renderNpPhr;
+hooks['p4:ai']=()=>{const ph=$('#p4');$('#aiState').className='banner b-pu';$('#aiState').textContent='Reading player numbers and counting each basket in the running score…';$('#aiFound').hidden=true;$('#aiUse').hidden=true;$('.scr[data-s="ai"] .scanline',ph).style.display='';clearTimeout(ph._ai);ph._ai=setTimeout(()=>{$('#aiState').className='banner b-ok';$('#aiState').textContent='Done in 6 seconds. Two things to check, shown in orange on the next screens.';$('#aiFound').hidden=false;$('#aiUse').hidden=false;$('.scr[data-s="ai"] .scanline',ph).style.display='none';chk[0][4]=8;chk[3][2]=12;chk[3][3]=1},2200)};
 
 /* community feed */
 let askType='Question',myVote=null;
@@ -1745,6 +1827,12 @@ const acts={
    addQ({type:'help',tag:'Inbox · '+askType,title:t.slice(0,46)+(t.length>46?'…':''),who:'you · just now'+(askType==='Tech problem'?' · iPhone · Safari':''),text:'"'+t+'"',ava:'ME',req:r});
    renderMine();show(ph,'mine');toast(ph,'Sent. You\'ll get a notification when a moderator replies')},
  playUp:el=>{if(chk.some(r=>r[5])){toast($('#p4'),'Already added');return}chk.push([23,'Jack D.','',0,23,'From U16 Boys']);renderNums();el.textContent='✓ Jack D. added from U16 Boys';toast($('#p4'),'Points go to Jack\'s own player page')},
+ phOpen:el=>{const l=el.parentElement.querySelector('.phlist');l.hidden=!l.hidden;if(!l.hidden)l.innerHTML=phrases.map((t,i)=>`<button data-act="phSend" data-i="${i}">${esc(t)}</button>`).join('')},
+ phSend:el=>{const box=el.closest('.phr'),t=phrases[+el.dataset.i];box.querySelector('.phsent').insertAdjacentHTML('beforeend',`<span class="phs me"><b>you</b> ${esc(t)}</span>`);box.querySelector('.phlist').hidden=true;toast($('#p5'),'Sent')},
+ phAdd:el=>{if(phDraft.length>=10){toast($('#p5'),'Up to 10 phrases');return}phDraft.push('');renderPhEdit();const ins=$$('#phEdit input');ins[ins.length-1].focus()},
+ phDel:el=>{phDraft.splice(+el.dataset.i,1);renderPhEdit()},
+ phSave:el=>{phrases=phDraft.map(t=>t.trim()).filter(Boolean);phDraft=[...phrases];renderPhEdit();renderNpPhr();$$('#p5 .phlist').forEach(l=>l.hidden=true);toast($('#p5'),'Saved. Everyone sees the new phrases')},
+ npPhr:el=>{const ta=$('#npText');ta.value=(ta.value.trim()?ta.value.trim()+' ':'')+phrases[+el.dataset.i]},
  reps:el=>{const r=el.closest('.cd').querySelector('.reps');r.hidden=!r.hidden},
  chat:el=>{const v=$('#msg').value.trim();if(!v)return;const d=document.createElement('div');d.className='bub me';d.innerHTML='<b>You</b>'+esc(v);$('#chat').appendChild(d);$('#msg').value='';$('#chat').scrollTop=9999},
  pick:el=>{joinType=el.dataset.v;$$('#p8 .choice').forEach(c=>c.classList.toggle('on',c===el));$('#codeFld').hidden=joinType!=='member';$('#codeErr').hidden=true},
