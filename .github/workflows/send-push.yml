@@ -1,23 +1,28 @@
 name: Phone notifications
 
 # Sends the hub's phone notifications (tools/send_push.py). Free on a public repo.
+# Watch mode: each run stays on for about 5h40m, watching the database live and sending within
+# seconds, then starts the next run itself. The 5-minute timer is only a backup that restarts the
+# chain if it ever stops (GitHub runs timers late, sometimes hours late).
 # Needs two secrets: FIREBASE_SERVICE_ACCOUNT and VAPID_PRIVATE_KEY. Without them it does nothing.
 on:
   schedule:
     - cron: '*/5 * * * *'
   workflow_dispatch:
 
+# One sender at a time. A run that arrives while one is watching waits, then takes over.
 concurrency:
   group: send-push
   cancel-in-progress: false
 
 permissions:
   contents: read
+  actions: write      # lets a finished watch start the next one
 
 jobs:
   send:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -26,8 +31,14 @@ jobs:
           cache: pip
           cache-dependency-path: tools/push-requirements.txt
       - run: pip install -q -r tools/push-requirements.txt
-      - name: Send phone notifications
+      - name: Send phone notifications (watching for 340 minutes)
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
-        run: python3 tools/send_push.py
+          PYTHONUNBUFFERED: '1'
+        run: python3 tools/send_push.py --watch 340
+      - name: Start the next watch
+        if: success() && hashFiles('watch-done') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run send-push.yml --ref "${{ github.ref_name }}"

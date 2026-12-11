@@ -133,4 +133,47 @@ st.d['videos'] = {'v1': {'title': 'Highlights v Tralee', 'url': 'https://youtu.b
 s = FakeSender(); sp.run(st, s, now=DAY, log=lambda *a: None)
 check('new video pushed with a link to Watch', any(p['link'] == '#watch' and 'Tralee' in p['body'] for sb, p in s.out))
 
+# ---- watch mode: live copies (fake listeners) push each note once, and a new note on the next pass
+class FakeQuery:
+    def __init__(self, db, col, filters=()): self.db, self.col, self.filters = db, col, list(filters)
+    def where(self, filter=None):
+        return FakeQuery(self.db, self.col, self.filters + [(filter.field_path, filter.op_string, filter.value)])
+    def docs(self):
+        out = []
+        for i, v in self.db.store.d.get(self.col, {}).items():
+            okd = True
+            for f, op, val in self.filters:
+                x = v.get(f)
+                okd &= (x == val) if op == '==' else ((x or '') >= val) if op == '>=' else ((x or '') <= val)
+            if okd: out.append(FakeDoc(i, v))
+        return out
+    def on_snapshot(self, cb):
+        self.cb = cb; self.db.watchers.append(self); cb(self.docs(), [], None)
+        return type('W', (), {'unsubscribe': lambda s: None})()
+class FakeDoc:
+    def __init__(self, i, v): self.id, self.v = i, v
+    def to_dict(self): return dict(self.v)
+class FakeDB:
+    def __init__(self, store): self.store, self.watchers = store, []
+    def collection(self, c): return FakeQuery(self, c)
+    def fire(self):
+        for w in self.watchers: w.cb(w.docs(), [], None)
+class FakeBase(FakeStore):
+    def __init__(self, data): super().__init__(data); self.db = FakeDB(self)
+
+fb = FakeBase(base); sp.run(fb, FakeSender(), now=DAY, log=lambda *a: None)       # first run seeds state
+live = sp.LiveStore(fb, DAY)
+fb.d['notes']['w1'] = {'to': 'adult', 'text': 'Your post is live', 'link': '#club/news', 'at': '2026-12-09T13:59:00.000Z', 'read': False, 'pushed': False}
+s = FakeSender(); sp.run(live, s, now=DAY, log=lambda *a: None)
+check('watch: note pushed', sum(p['tag'] == 'n-w1' for sb, p in s.out) == 2)
+s = FakeSender(); sp.run(live, s, now=DAY, log=lambda *a: None)                     # listener not caught up yet
+check('watch: same note never pushed twice', not s.out)
+fb.d['notes']['w2'] = {'to': 'kid', 'text': 'Coach replied', 'link': '#notes', 'at': '2026-12-09T13:59:30.000Z', 'read': False, 'pushed': False}
+live.dirty.clear(); fb.db.fire()
+check('watch: a change wakes the sender', live.dirty.is_set())
+s = FakeSender(); sp.run(live, s, now=DAY, log=lambda *a: None)
+check('watch: new note pushed on the next pass', [p['tag'] for sb, p in s.out] == ['n-w2'])
+n = len(fb.db.watchers); s = FakeSender(); sp.run(live, s, now=DAY, log=lambda *a: None)
+check('watch: no new listeners after the first pass', len(fb.db.watchers) == n)
+
 print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)

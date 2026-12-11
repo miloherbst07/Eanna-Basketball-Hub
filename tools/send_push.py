@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Éanna Hub phone notifications sender.
 
-Runs every 5 minutes on GitHub Actions (.github/workflows/send-push.yml). It reads Firestore with the
+Runs on GitHub Actions (.github/workflows/send-push.yml) in watch mode: one job stays on for about
+5h40m and sends within seconds, then starts the next one. It reads Firestore with the
 project's service account and sends Web Push messages to every phone that turned notifications on
 (pushSubs). Free: GitHub Actions on a public repo + the browsers' own push services.
 
@@ -19,8 +20,11 @@ Secrets (GitHub › Settings › Secrets and variables › Actions)
   VAPID_PRIVATE_KEY         private half of the push key (public half is pushKey in js/config.js)
 
 Run locally:  python3 tools/send_push.py --dry      (prints, sends nothing, saves nothing)
+Watch mode:   python3 tools/send_push.py --watch 340  (stays on for 340 minutes and sends within seconds:
+              it keeps live copies of what it needs, so a pass costs no database reads; the workflow
+              then starts the next watch itself. The 5-minute timer is only a backup.)
 """
-import json, os, re, sys
+import json, os, re, sys, threading, time
 from urllib.parse import quote
 from datetime import datetime, timedelta, timezone
 
@@ -351,6 +355,126 @@ def run(store, sender, now=None, dry=False, log=print, games=None):
     return sent
 
 
+class LiveStore:
+    """Same calls as FirestoreStore, answered from live copies (Firestore listeners) kept in memory.
+    The first call for a list starts a listener; after that a pass reads nothing, and any change
+    to a watched list sets `dirty` so the next pass runs within seconds."""
+    LIVE_ALL = ('pushSubs', 'photoReqs', 'members', 'admins')
+    LIVE_GET = ('users', 'parentReqs', 'pushState')
+    QUIET = ('pushState',)            # our own writes: don't wake ourselves up
+
+    def __init__(self, base, start):
+        self.base, self.db = base, base.db
+        self.cache, self.lock = {}, threading.Lock()
+        self.dirty = threading.Event()
+        self.watches = []
+        self.start = start
+
+    def _listen(self, key, query, name):
+        ready = threading.Event()
+        def cb(docs, changes, read_time):
+            with self.lock:
+                self.cache[key] = {d.id: dict(d.to_dict() or {}, id=d.id) for d in docs}
+            if name not in self.QUIET:
+                self.dirty.set()
+            ready.set()
+        self.watches.append(query.on_snapshot(cb))
+        if not ready.wait(60):
+            raise RuntimeError('listener did not start: ' + str(key))
+
+    def _rows(self, key, query, name):
+        if key not in self.cache:
+            self._listen(key, query, name)
+        with self.lock:
+            return list(self.cache[key].values())
+
+    def all(self, col):
+        if col not in self.LIVE_ALL:
+            return self.base.all(col)
+        return self._rows(('all', col), self.db.collection(col), col)
+
+    def where(self, col, field, val):
+        from google.cloud.firestore_v1.base_query import FieldFilter
+        q = self.db.collection(col).where(filter=FieldFilter(field, '==', val))
+        return self._rows(('where', col, field, json.dumps(val)), q, col)
+
+    def since(self, col, field, lo, hi=None):
+        # one listener per list, from a little before the watch began; filtered here
+        from google.cloud.firestore_v1.base_query import FieldFilter
+        if field == 'date':
+            floor = (self.start - timedelta(days=1)).date().isoformat()
+        else:
+            floor = iso(self.start - timedelta(days=NEWS_DAYS + 1))
+        if lo < floor:
+            return self.base.since(col, field, lo, hi)
+        q = self.db.collection(col).where(filter=FieldFilter(field, '>=', floor))
+        rows = self._rows(('since', col, field, floor), q, col)
+        return [r for r in rows if (r.get(field) or '') >= lo and (hi is None or (r.get(field) or '') <= hi)]
+
+    def get(self, col, id):
+        if col not in self.LIVE_GET:
+            return self.base.get(col, id)
+        rows = self._rows(('all', col), self.db.collection(col), col)
+        for r in rows:
+            if r['id'] == id:
+                return r
+        return None
+
+    def _patch(self, col, id, data, replace=False, gone=False):
+        # keep our own copies right at once, so the next pass never repeats what this one did
+        with self.lock:
+            for key, docs in self.cache.items():
+                if key[1] != col:
+                    continue
+                if gone:
+                    docs.pop(id, None)
+                    continue
+                if id in docs or (key[0] == 'all' and replace):
+                    doc = dict(data, id=id) if replace else dict(docs.get(id, {}), **data)
+                    if key[0] == 'where' and doc.get(key[2]) != json.loads(key[3]):
+                        docs.pop(id, None)
+                    else:
+                        docs[id] = doc
+
+    def set(self, col, id, data): self.base.set(col, id, data); self._patch(col, id, data, replace=True)
+    def update(self, col, id, data): self.base.update(col, id, data); self._patch(col, id, data)
+    def delete(self, col, id): self.base.delete(col, id); self._patch(col, id, None, gone=True)
+
+    def close(self):
+        for w in self.watches:
+            try: w.unsubscribe()
+            except Exception: pass
+
+
+def watch(base, sender, minutes, games=None, every=600, gap=5):
+    """Run a pass whenever something changes (at most every `gap` seconds) and at least every
+    `every` seconds (reminders, the 08:00 end of quiet hours), until `minutes` are up."""
+    start = datetime.now(timezone.utc)
+    end = time.time() + minutes * 60
+    live, last = None, 0
+    print(f'watching for {minutes} minutes')
+    while time.time() < end:
+        try:
+            if live is None:
+                live = LiveStore(base, start)
+                live.dirty.set()
+            live.dirty.wait(timeout=max(1, min(every - (time.time() - last), end - time.time())))
+            if time.time() - last < gap:
+                time.sleep(gap - (time.time() - last))
+            if live.dirty.is_set() or time.time() - last >= every:
+                live.dirty.clear()
+                last = time.time()
+                run(live, sender, games=games, log=lambda m: None if m.startswith('done: 0 notes, 0 moderation, 0 news, 0 reminders, 0 chat pushes, 0 expired') else print(f'{datetime.now(DUBLIN):%H:%M:%S} {m}', flush=True))
+        except Exception as e:
+            print('watch error, restarting listeners:', str(e)[:200])
+            if live: live.close()
+            live = None
+            time.sleep(20)
+    if live: live.close()
+    print('watch finished')
+    open('watch-done', 'w').write(iso(datetime.now(timezone.utc)))   # the workflow only starts the next watch after a full one
+
+
 def main():
     dry = '--dry' in sys.argv
     sa = os.environ.get('FIREBASE_SERVICE_ACCOUNT')
@@ -367,6 +491,11 @@ def main():
             games = json.load(f).get('games', [])
     except Exception as e:
         print('fixtures not read:', e)
+    if '--watch' in sys.argv and not dry:
+        i = sys.argv.index('--watch')
+        minutes = float(sys.argv[i + 1]) if len(sys.argv) > i + 1 else 340
+        watch(FirestoreStore(sa), WebPushSender(key), minutes, games=games)
+        return 0
     run(FirestoreStore(sa), WebPushSender(key), dry=dry, games=games)
     return 0
 
