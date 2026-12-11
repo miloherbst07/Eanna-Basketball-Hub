@@ -27,7 +27,9 @@ const myUid = () => H.AUTH.uid;
 /* ---------- feed ---------- */
 async function loadFeed(){
   const S = H.S, signed = !!H.AUTH.email;
-  let posts = await S.list('posts', signed ? [['status', '==', 'live']] : [['status', '==', 'live'], ['membersOnly', '==', false]]).catch(e => { console.warn('posts', e); return [] });
+  const pub = [['status', '==', 'live'], ['membersOnly', '==', false]];
+  // Signed in but not (yet) let in, e.g. waiting for a parent or muted: fall back to the public posts
+  let posts = await (signed ? S.list('posts', [['status', '==', 'live']]).catch(() => S.list('posts', pub)) : S.list('posts', pub)).catch(e => { console.warn('posts', e); return [] });
   if(signed && myUid()){ const mine = await S.list('posts', [['authorUid', '==', myUid()]]).catch(() => []); mine.filter(p => p.status === 'pending').forEach(p => posts.push(p)) }
   posts.sort((a,b) => (b.created||'').localeCompare(a.created||''));
   return posts.slice(0, 40);

@@ -207,7 +207,7 @@ service cloud.firestore {
         && (request.resource.data.status == 'pending' || (request.resource.data.status == 'live' && hasTask('postArticles')))
         && request.resource.data.text.size() <= 1000 && request.resource.data.cover.size() < 250000
         && (request.resource.data.cover == '' || isImg(request.resource.data.cover))
-        && request.resource.data.author == userDoc(uid()).username && request.resource.data.authorRole == userDoc(uid()).get('role', '')
+        && request.resource.data.author == userDoc(uid()).username && (request.resource.data.authorRole == userDoc(uid()).get('role', '') || (request.resource.data.authorRole == 'Supporter' && userDoc(uid()).get('kind', '') == 'supporter'))
         && request.resource.data.photos is int && request.resource.data.photos <= 10;
       allow update: if canAll('moderate');
       allow delete: if canAll('moderate') || (signedIn() && resource.data.authorUid == uid());
@@ -257,7 +257,7 @@ service cloud.firestore {
         && (request.resource.data.status == 'pending'
             || (request.resource.data.status == 'live' && request.resource.data.board == 'adults' && userDoc(uid()).get('trusted', false) == true))
         && request.resource.data.username == userDoc(uid()).username && request.resource.data.badge.size() <= 60
-        && request.resource.data.badge.matches('^(' + userDoc(uid()).get('role', '') + ')?( · .*)?$')
+        && (request.resource.data.badge.matches('^(' + userDoc(uid()).get('role', '') + ')?( · .*)?$') || (request.resource.data.badge == 'Supporter' && userDoc(uid()).get('kind', '') == 'supporter'))
         && request.resource.data.keys().hasOnly(['cpost', 'board', 'uid', 'username', 'badge', 'text', 'status', 'created'])
         // a parent can switch answering off for their 13–15-year-old
         && !(userDoc(uid()).age == '13-15' && exists(/databases/$(database)/documents/parentReqs/$(uid()))
@@ -332,7 +332,7 @@ service cloud.firestore {
       allow create: if active() && mine() && (onTeam(request.resource.data.team) || canTeam('editFixtures', request.resource.data.team))
         && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 500
         && request.resource.data.hidden == false
-        && request.resource.data.name == userDoc(uid()).username && request.resource.data.badge == userDoc(uid()).get('role', '')
+        && request.resource.data.name == userDoc(uid()).username && (request.resource.data.badge == userDoc(uid()).get('role', '') || (request.resource.data.badge == 'Supporter' && userDoc(uid()).get('kind', '') == 'supporter') || (request.resource.data.badge == 'Coach' && isMember()))
         && request.resource.data.keys().hasOnly(['team', 'uid', 'name', 'badge', 'text', 'at', 'hidden'])
         && (userDoc(uid()).age == '18+' || (request.time.hours() >= 7 && request.time.hours() < 22));
       allow update: if teamStaff(resource.data.team) && changes(['hidden']);
