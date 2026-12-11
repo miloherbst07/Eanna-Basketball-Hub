@@ -32,7 +32,7 @@ const nowIso = () => new Date().toISOString();
 async function logMod(action, target, note){ try { await H.S.add('modlog', { by: H.AUTH.name || H.AUTH.email, action, target, note: note || '', at: nowIso() }) } catch(e){ console.warn('log', e) } }
 
 // What my account can do right now
-const accountState = () => !ME ? 'none' : ME.status === 'frozen' ? 'frozen' : ME.status === 'pending-parent' ? (MYREQ && MYREQ.status === 'approved' ? 'active' : 'waiting') : 'active';
+const accountState = () => !ME ? 'none' : ME.status === 'frozen' ? 'frozen' : ME.status === 'waitlist' ? 'waitlist' : ME.status === 'pending-parent' ? (MYREQ && MYREQ.status === 'approved' ? 'active' : 'waiting') : 'active';
 
 async function loadMe(){
   ME = null; MYREQ = null; LOADED = false;
@@ -169,13 +169,14 @@ function profileForm(u){
         const confirmed = (u.teams || []).filter(x => teamsSel.includes(x));
         await S.update('users', uid, { ...common, teamsPending: teamsSel.filter(x => !confirmed.includes(x)), teams: confirmed });
       } else {
-        await S.set('users', uid, { ...common, kind: k, age: a, teams: [], teamsPending: teamsSel, photo: '', status: kid ? 'pending-parent' : 'active', created: nowIso() });
+        const wl = await S.get('settings', 'launch').catch(() => null);
+        await S.set('users', uid, { ...common, kind: k, age: a, teams: [], teamsPending: teamsSel, photo: '', status: wl && wl.waitlist ? 'waitlist' : kid ? 'pending-parent' : 'active', created: nowIso() });
         await S.set('accountPrivate', uid, { email: H.AUTH.email, fullName: full, parentEmail: par });
         if(kid) await S.set('parentReqs', uid, { childUid: uid, username: common.username, childName: full, childKey: childKeyOf(full), team: teamsSel[0] || '', parentEmail: par, regKey: regKeyOf(par, full), status: 'pending', controls: { stats: true, answer: true, notify: true }, created: nowIso() });
       }
       if(photo && a === '18+') await S.set('photoReqs', uid, { data: photo, username: common.username, created: nowIso() });
       await loadMe();
-      H.toast(edit ? 'Profile saved' : 'Welcome to the Éanna Hub!');
+      H.toast(edit ? 'Profile saved' : ME && ME.status === 'waitlist' ? "You're on the waitlist!" : 'Welcome to the Éanna Hub!');
       location.hash = '#me';
     } catch(e){ console.error(e); btn.disabled = false; btn.textContent = edit ? 'Save profile' : 'Create my account'; H.toast("Couldn't save: " + (e.code || e.message), 1) }
   };
@@ -199,6 +200,7 @@ V.me = async (sub) => {
       <div class="row" style="gap:6px"><input class="fld f" id="mLink" readonly value="${esc(link)}" style="padding:9px;border-radius:10px"><button class="btn g sm" id="mCopy">Copy</button>${navigator.share ? '<button class="btn sm" id="mShare">Share</button>' : ''}</div>
       ${MYREQ && MYREQ.status === 'check' ? '<div class="banner b-pu" style="margin-top:8px">A moderator is checking with the club. This can take a day or two.</div>' : ''}
       ${MYREQ && MYREQ.status === 'declined' ? '<div class="banner b-warn" style="margin-top:8px">Your parent said no, or said this isn\'t their child. Talk to your coach if that\'s a mistake.</div>' : ''}</div>` : ''}
+    ${st === 'waitlist' ? `<div class="cd" style="border-left:4px solid var(--purple)"><b>You're on the waitlist</b><p class="sm" style="margin:6px 0">The hub is opening team by team. Before you're let in, a moderator checks your team${ME.role && /coach|manager|committee/i.test(ME.role) ? ` and that the club has you down as a ${esc(ME.role.toLowerCase())}` : ''}${ME.age === '13-15' ? ', and a parent approves your account' : ''}. You'll get a notification when you're in. Results, fixtures and team pages are open to everyone in the meantime.</p>${ME.age === '13-15' && !(MYREQ && MYREQ.status === 'approved') ? `<div class="sm" style="margin-top:6px">Send your parent this link to approve you now: <b>${esc(link)}</b></div>` : ''}</div>` : ''}
     ${st === 'frozen' ? '<div class="cd" style="border-left:4px solid var(--no)"><b>Account paused</b><p class="sm mut" style="margin:6px 0 0">A moderator has paused this account. Contact the club if you think that\'s a mistake.</p></div>' : ''}
     ${(ME.teamsPending||[]).length ? `<div class="banner b-pu">Waiting for a moderator to confirm: <b>${ME.teamsPending.map(esc).join(', ')}</b></div>` : ''}
     ${pendingPhoto ? '<div class="banner b-pu">Your new profile photo is waiting for a moderator.</div>' : ''}
@@ -287,14 +289,38 @@ V.parent = async () => {
 async function adminAccounts(nav, arg){
   const { esc, $, $$ } = H, S = H.S;
   $('#view').innerHTML = nav + '<div class="empty"><b>Loading…</b></div>';
-  const [users, reqs, photos, reg] = await Promise.all([S.list('users').catch(() => []), S.list('parentReqs').catch(() => []), S.list('photoReqs').catch(() => []), S.list('reglist').catch(() => [])]);
+  const [users, reqs, photos, reg, launch, members] = await Promise.all([S.list('users').catch(() => []), S.list('parentReqs').catch(() => []), S.list('photoReqs').catch(() => []), S.list('reglist').catch(() => []), S.get('settings', 'launch').catch(() => null), S.listMembers().catch(() => [])]);
   const priv = {};
-  const teamReqs = users.filter(u => (u.teamsPending||[]).length && u.status !== 'frozen');
+  // Waitlist: who's waiting, what they claimed, and what the club's own lists say about them
+  const wl = users.filter(u => u.status === 'waitlist').sort((a,b) => (a.created||'').localeCompare(b.created||''));
+  const wlOn = !!(launch && launch.waitlist);
+  await Promise.all(wl.map(async u => { priv[u.id] = await S.get('accountPrivate', u.id).catch(() => null) }));
+  const STAFFROLE = /coach|manager/i, CLUBROLE = /committee/i;
+  const proof = u => {
+    const email = ((priv[u.id] || {}).email || '').toLowerCase(); const m = members.find(x => (x.email||'').toLowerCase() === email);
+    const out = [];
+    if(STAFFROLE.test(u.role||'') || CLUBROLE.test(u.role||'')){
+      const ok = m && (m.owner || (m.roles||[]).some(r => /coach|manager|committee|moderator/.test(r)));
+      out.push(ok ? `<span class="pill p-ok">✓ On the club's staff list${(m.teams||[]).length ? ' · ' + esc(m.teams.join(', ')) : ''}</span>` : `<span class="pill p-warn">Says ${esc(u.role)} · not on the staff list</span>`);
+    }
+    if(u.age === '13-15'){ const r = reqs.find(x => x.id === u.id); out.push(r && r.status === 'approved' ? '<span class="pill p-ok">✓ Parent approved</span>' : `<span class="pill p-warn">Parent: ${esc(r ? r.status : 'not asked')}</span>`) }
+    if(/parent/i.test(u.role||'')){ const onReg = reg.some(x => x.parentEmail === email); out.push(onReg ? '<span class="pill p-ok">✓ Parent on registration list</span>' : '<span class="pill p-nv">Not on registration list</span>') }
+    return out.join(' ');
+  };
+  const wlCard = H.card(`Waitlist${wl.length ? ` · ${wl.length}` : ''}`, `<div class="row sp" style="margin:4px 0 8px"><span class="sm">${wlOn ? '<b>On:</b> new sign-ups wait here until you let them in.' : '<b>Off:</b> new sign-ups go straight in (13–15s still need a parent).'}</span><button class="btn ${wlOn?'g':''} sm" id="wlToggle">${wlOn ? 'Turn off' : 'Turn on'}</button></div>
+    ${wl.length ? wl.map(u => `<div class="acc" data-w="${esc(u.id)}" style="padding:10px 0;border-bottom:1px solid var(--line)"><div class="row" style="gap:8px">${avatar(u, 32)}<div class="f"><b>${esc(u.username)}</b> <span class="sm mut">${esc((priv[u.id]||{}).fullName || '')}</span><div class="sm mut">${esc(u.kind==='supporter'?'Supporter':u.role||'')} · ${esc(u.age||'')} · joined ${esc((u.created||'').slice(0,10))}</div></div></div>
+      <div class="row wrap" style="gap:5px;margin-top:6px">${proof(u)}</div>
+      ${u.kind === 'supporter' ? '' : `<div class="sm" style="margin-top:6px">Teams (tick the right ones):</div><div class="row wrap" style="gap:6px;margin-top:4px">${(u.teamsPending||[]).map(t => `<label class="sm"><input type="checkbox" data-wt="${esc(t)}" checked> ${esc(t)}</label>`).join('') || '<span class="sm mut">No team picked</span>'}</div>`}
+      ${STAFFROLE.test(u.role||'') ? '<div class="sm mut" style="margin-top:4px">Coach and manager tools come from Admin › Members, not from what they typed here.</div>' : ''}
+      <div class="row" style="gap:6px;margin-top:8px"><button class="btn sm" data-a="wlIn">Let in</button><button class="btn g sm" data-a="wlNo">Remove</button></div></div>`).join('') : '<div class="empty sm">Nobody waiting.</div>'}`);
+
+  const teamReqs = users.filter(u => (u.teamsPending||[]).length && u.status !== 'frozen' && u.status !== 'waitlist');
   const checks = reqs.filter(r => r.status === 'check' || r.status === 'declined' && !r.closed);
   const q = (arg || '').toLowerCase();
   const list = users.filter(u => !q || (u.username||'').toLowerCase().includes(q)).sort((a,b) => (b.created||'').localeCompare(a.created||''));
   $('#view').innerHTML = nav + `
     <div class="cards"><div>
+      ${wlCard}
       ${H.card(`Parent approvals to check${checks.length?` · ${checks.length}`:''}`, checks.length ? checks.map(r => `<div class="acc" data-r="${esc(r.id)}" style="padding:9px 0;border-bottom:1px solid var(--line)"><div class="row sp"><b>${esc(r.username)}</b><span class="pill ${r.status==='declined'?'p-no':'p-warn'}">${r.status==='declined'?(r.removed?'Parent deleted':'Parent said no'):'Not on list'}</span></div><div class="sm mut">${esc(r.childName)} · ${esc(r.team||'no team')} · parent ${esc(r.parentEmail)}</div>${r.checkNote?`<div class="sm" style="margin-top:3px">${esc(r.checkNote)}</div>`:''}<div class="btns" style="margin-top:6px">${r.status==='check'?'<button class="btn sm" data-a="okParent">Confirmed with the club</button><button class="btn g sm" data-a="noParent">Decline</button>':'<button class="btn r sm" data-a="delKid">Remove account</button><button class="btn g sm" data-a="closeReq">Keep, mark checked</button>'}</div></div>`).join('') : '<div class="sm mut" style="padding:6px 0">Nothing to check. Parents on the registration list approve on their own.</div>')}
       ${H.card(`Teams to confirm${teamReqs.length?` · ${teamReqs.length}`:''}`, teamReqs.length ? teamReqs.map(u => `<div class="acc" data-u="${esc(u.id)}" style="padding:9px 0;border-bottom:1px solid var(--line)"><div class="row" style="gap:8px">${avatar(u, 32)}<div class="f"><b>${esc(u.username)}</b><div class="sm mut">${esc(u.role||'')} · ${esc(u.age||'')}</div></div></div><div class="row wrap" style="gap:5px;margin-top:6px">${u.teamsPending.map(t => `<span class="pill p-nv">${esc(t)} <button data-a="okTeam" data-t="${esc(t)}" style="color:var(--ok);font-weight:900;margin-left:4px" aria-label="Confirm ${esc(t)}">✓</button><button data-a="noTeam" data-t="${esc(t)}" style="color:var(--no);font-weight:900;margin-left:2px" aria-label="Decline ${esc(t)}">✕</button></span>`).join('')}</div></div>`).join('') : '<div class="sm mut" style="padding:6px 0">No team requests.</div>')}
       ${H.card(`Profile photos${photos.length?` · ${photos.length}`:''}`, photos.length ? `<div class="row wrap" style="gap:12px">${photos.map(p => `<div class="acc" data-p="${esc(p.id)}" style="text-align:center"><img src="${p.data}" alt="" style="width:84px;height:84px;border-radius:50%;object-fit:cover;display:block;margin:0 auto 4px"><div class="sm"><b>${esc(p.username||'')}</b></div><div class="row" style="gap:4px;justify-content:center;margin-top:4px"><button class="btn sm" data-a="okPhoto">Approve</button><button class="btn g sm" data-a="noPhoto">Remove</button></div></div>`).join('')}</div>` : '<div class="sm mut" style="padding:6px 0">No photos waiting. Photos are for over-18s only.</div>')}
@@ -305,6 +331,7 @@ async function adminAccounts(nav, arg){
         ${reg.length ? `<details style="margin-top:8px"><summary class="sm" style="cursor:pointer">Show the list</summary><div class="tscroll"><table class="bx"><tbody>${reg.slice(0,300).map(x => `<tr><td>${esc(x.child)}</td><td class="sm mut">${esc(x.team||'')}</td><td class="sm mut">${esc(x.parentEmail)}</td></tr>`).join('')}</tbody></table></div></details>` : ''}`)}
       ${H.card(`Accounts · ${users.length}`, `<label class="fld"><span>Search usernames</span><input id="acQ" value="${esc(arg||'')}"></label>${list.slice(0,60).map(u => `<div class="acc" data-u="${esc(u.id)}" style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="row" style="gap:8px">${avatar(u, 30)}<div class="f"><b>${esc(u.username)}</b> ${u.status==='frozen'?'<span class="pill p-no">Paused</span>':u.status==='pending-parent'?'<span class="pill p-warn">Needs parent</span>':''}<div class="sm mut">${esc(u.kind==='supporter'?'Supporter':u.role||'')} · ${esc(u.age||'')} · ${esc((u.teams||[]).join(', ')||'no teams')}</div></div><button class="btn g sm" data-a="${u.status==='frozen'?'unfreeze':'freeze'}">${u.status==='frozen'?'Unpause':'Pause'}</button>${u.photo?'<button class="btn g sm" data-a="clearPhoto" title="Remove photo">✕ photo</button>':''}</div></div>`).join('') || '<div class="sm mut" style="padding:6px 0">No accounts yet.</div>'}`)}
     </div></div>`;
+  $('#wlToggle').onclick = async () => { await S.set('settings', 'launch', { waitlist: !wlOn, by: H.AUTH.email, at: nowIso() }); await logMod(wlOn ? 'Waitlist off' : 'Waitlist on', 'sign-ups'); H.route() };
   $('#acQ').onchange = e => { location.hash = '#admin/accounts/' + encodeURIComponent(e.target.value) };
   $('#rgAdd').onclick = async () => {
     const rows = $('#rgTxt').value.split('\n').map(l => l.split(',').map(x => x.trim())).filter(r => r.length >= 3 && r[0] && /\S+@\S+\.\S+/.test(r[r.length-1]));
@@ -325,6 +352,13 @@ async function adminAccounts(nav, arg){
         if(a === 'okTeam' || a === 'noTeam'){ const t = b.dataset.t; const patch = { teamsPending: (u.teamsPending||[]).filter(x => x !== t) }; if(a === 'okTeam') patch.teams = [...new Set([...(u.teams||[]), t])]; await S.update('users', u.id, patch); await logMod(a === 'okTeam' ? 'Team confirmed' : 'Team declined', u.username, t) }
         if(a === 'freeze' || a === 'unfreeze'){ await S.update('users', u.id, { status: a === 'freeze' ? 'frozen' : (u.age === '13-15' ? 'pending-parent' : 'active') }); await logMod(a === 'freeze' ? 'Account paused' : 'Account unpaused', u.username) }
         if(a === 'clearPhoto'){ await S.update('users', u.id, { photo: '' }); await logMod('Photo removed', u.username) } }
+      if(el.dataset.w){ const u = users.find(x => x.id === el.dataset.w);
+        if(a === 'wlIn'){ const keep = [...el.querySelectorAll('[data-wt]')].filter(c => c.checked).map(c => c.dataset.wt); const r = reqs.find(x => x.id === u.id);
+          const status = u.age === '13-15' && !(r && r.status === 'approved') ? 'pending-parent' : 'active';
+          await S.update('users', u.id, { status, teams: [...new Set([...(u.teams||[]), ...keep])], teamsPending: [] });
+          await S.add('notes', { to: u.id, text: status === 'active' ? "You're in! Welcome to the Éanna Hub." : "You're off the waitlist. Your parent still needs to approve your account.", link: '#me', at: nowIso(), read: false, pushed: false }).catch(() => {});
+          await logMod('Let in from waitlist', u.username, keep.join(', ')) }
+        if(a === 'wlNo'){ if(!confirm(`Remove ${u.username} from the waitlist and delete the account?`)) return; await deleteAccount(u.id, u.uname); await logMod('Removed from waitlist', u.username) } }
       if(el.dataset.p){ const p = photos.find(x => x.id === el.dataset.p);
         if(a === 'okPhoto'){ await S.update('users', p.id, { photo: p.data }); await logMod('Photo approved', p.username) } else await logMod('Photo removed', p.username);
         await S.del('photoReqs', p.id) }

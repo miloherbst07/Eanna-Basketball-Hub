@@ -88,6 +88,8 @@ service cloud.firestore {
     function uid() { return request.auth.uid; }
     function myEmail() { return request.auth.token.email.lower(); }
     function changes(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+    // Waitlist mode: while settings/launch.waitlist is true, new accounts start on the waitlist and moderators let them in
+    function waitlistOn() { return exists(/databases/$(database)/documents/settings/launch) && get(/databases/$(database)/documents/settings/launch).data.get('waitlist', false) == true; }
     function userDoc(u) { return get(/databases/$(database)/documents/users/$(u)).data; }
     function parentApproved(u) {
       return exists(/databases/$(database)/documents/parentReqs/$(u))
@@ -100,7 +102,7 @@ service cloud.firestore {
       // New accounts: no confirmed teams, no photo, and 13–15s start switched off until a parent approves
       allow create: if signedIn() && uid() == u
         && request.resource.data.age in ['13-15', '16-17', '18+']
-        && request.resource.data.status == (request.resource.data.age == '13-15' ? 'pending-parent' : 'active')
+        && request.resource.data.status == (waitlistOn() ? 'waitlist' : (request.resource.data.age == '13-15' ? 'pending-parent' : 'active'))
         && request.resource.data.teams.size() == 0
         && request.resource.data.photo == ''
         && (request.resource.data.kind == 'member' || request.resource.data.age == '18+')
