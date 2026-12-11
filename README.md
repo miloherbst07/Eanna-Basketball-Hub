@@ -93,3 +93,13 @@ Test the sender without Firebase: `python3 tools/test_send_push.py`. Dry run aga
 - **Watch** (`#watch`, js/watch.js): media team, moderators and team coaches post YouTube / Instagram / TikTok / Facebook links; cards show on home and team pages, optional "Presented by" sponsor, tap counter (staff see taps). Firestore `videos`.
 - **Support Éanna** (`#support`): shop, tickets, membership (ClubZap links, editable), sponsor enquiry, partner offers with codes. Firestore `offers` (events task or moderators).
 - Phone pushes (tools/send_push.py): new training, day-before reminders for people who haven't answered (training and games from data/eanna-fixtures.json), team chat, new videos.
+
+## Waitlist (2026-12-11)
+
+Admin › Accounts › **Waitlist** has an on/off switch (stored in `settings/launch.waitlist`, rules check it on sign-up).
+While it's on, every new account starts with `status: 'waitlist'`: they can see everything public but can't post, answer or chat.
+For each person the card shows what they claimed (role, age, teams) next to what the club's own lists say:
+- coach / manager / committee: ✓ only if their sign-in email is in Admin › Members with that role (the staff list). Typing "Coach" gives no tools.
+- 13–15: whether a parent has approved (the parent link works while they wait).
+- parents: whether their email is on the registration list.
+Tick the right teams and press **Let in**: status becomes active (or still needs a parent for 13–15s), teams are confirmed, and they get a bell note + phone push.
