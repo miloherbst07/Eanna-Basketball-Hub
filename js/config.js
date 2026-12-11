@@ -28,3 +28,16 @@ window.HUB_CONFIG = {
   clubName: "Éanna Basketball",
   season: "2026/27"
 };
+
+// Safety: only real images and safe links ever reach src="" / href="" (stops code hidden in a photo or link)
+window.safeSrc = s => (typeof s === 'string' && (/^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(s) || /^https:\/\/[^"'<>\s`]+$/.test(s) || /^assets\/[\w\/.-]+$/.test(s))) ? s : '';
+window.safeHref = s => (typeof s === 'string' && (/^https:\/\/[^"'<>\s`]+$/.test(s) || /^mailto:[^"'<>\s`]+$/.test(s) || /^#[^"'<>\s`]*$/.test(s) || /^data:text\/calendar[^"'<>`]*$/.test(s))) ? s : '#';
+
+// Friendly-words check: stops the obvious rude words and slurs before they're sent (moderators still handle the rest).
+// Add words to RUDE if something gets through. Letters like 4→a, 3→e, 1→i, 0→o, $→s are read as letters.
+(function(){
+  const RUDE = ['fuck','fucker','fucking','fck','fuk','shit','shite','bitch','bastard','cunt','dick','dickhead','prick','cock','pussy','wanker','wank','twat','slut','whore','arse','arsehole','asshole','bollocks','bellend','knob','knobhead','retard','retarded','spastic','faggot','fag','dyke','tranny','nigger','nigga','paki','chink','gyppo','knacker','pikey','kys','kill yourself','go die','sex','porn','nudes','send pics'];
+  const norm = s => String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/4|@/g,'a').replace(/3/g,'e').replace(/1|!|\|/g,'i').replace(/0/g,'o').replace(/\$|5/g,'s').replace(/7/g,'t').replace(/(.)\1{2,}/g,'$1$1');
+  const re = new RegExp('(^|[^a-z])(' + RUDE.map(w => w.replace(/ /g,'\\s*')).join('|') + ')(e?s|ing|ed|er)?(?=$|[^a-z])');
+  window.rude = s => { const n = norm(s), b = n.replace(/[^a-z ]/g,''); return re.test(n) || re.test(b) || re.test(b.replace(/(.)\1+/g,'$1')) };
+})();

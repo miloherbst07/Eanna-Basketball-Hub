@@ -9,6 +9,7 @@ class FakeStore:
     def __init__(self, data): self.d = copy.deepcopy(data)
     def all(self, c): return [dict(v, id=k) for k, v in self.d.get(c, {}).items()]
     def where(self, c, f, v): return [x for x in self.all(c) if x.get(f) == v]
+    def since(self, c, f, lo, hi=None): return [x for x in self.all(c) if (x.get(f) or '') >= lo and (hi is None or (x.get(f) or '') <= hi)]
     def get(self, c, i): v = self.d.get(c, {}).get(i); return dict(v, id=i) if v is not None else None
     def set(self, c, i, v): self.d.setdefault(c, {})[i] = {k: x for k, x in v.items() if k != 'id'}
     def update(self, c, i, v): self.d[c][i].update(v)

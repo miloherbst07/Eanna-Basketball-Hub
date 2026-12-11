@@ -21,7 +21,7 @@ const addDays = (d, n) => { const x = new Date(d + 'T12:00'); x.setDate(x.getDat
 const monday = d => { const x = new Date(d + 'T12:00'); const k = (x.getDay() + 6) % 7; x.setDate(x.getDate() - k); return x.toISOString().slice(0,10) };
 const safe = k => encodeURIComponent(k).replace(/\./g, '%2E');
 let roomTimer = null;
-window.addEventListener('hashchange', () => { if(roomTimer && !location.hash.startsWith('#room/')){ clearInterval(roomTimer); roomTimer = null } });
+window.addEventListener('hashchange', () => { if(roomTimer && !location.hash.startsWith('#room/')){ roomTimer(); roomTimer = null } });
 
 /* ---------- Club tab ---------- */
 async function viewClub(sub, arg){
@@ -68,7 +68,7 @@ async function viewNotes(){
   $('#view').innerHTML = `<div class="narrow">
     ${kids.map(k => `<a class="cd row" href="#parent" style="text-decoration:none;color:inherit;border-left:4px solid var(--orange)"><span class="ball">✓</span><div class="f"><b>${esc(k.username)} wants your approval</b><div class="sm mut">Your child asked to join the hub</div></div><span class="mut">›</span></a>`).join('')}
     ${modN ? `<a class="cd row" href="#admin/moderation" style="text-decoration:none;color:inherit;border-left:4px solid var(--purple)"><span class="ball">🛡</span><div class="f"><b>${modN} waiting in Moderation</b><div class="sm mut">Posts, answers, reports and messages</div></div><span class="mut">›</span></a>` : ''}
-    ${notes.map(n => `<a class="cd row" href="${esc(n.link || '#club')}" style="text-decoration:none;color:inherit;${n.read ? 'opacity:.65' : ''}"><span class="ava" style="width:30px;height:30px;font-size:12px">🔔</span><div class="f"><b>${esc(n.text)}</b><div class="sm mut">${ago(n.at)}</div></div>${n.read ? '' : '<span class="pill p-or">New</span>'}</a>`).join('') || (kids.length || modN ? '' : '<div class="cd empty"><b>No notifications</b>Replies from moderators, approvals and club news show here.</div>')}
+    ${notes.map(n => `<a class="cd row" href="${esc(safeHref(n.link || '#club'))}" style="text-decoration:none;color:inherit;${n.read ? 'opacity:.65' : ''}"><span class="ava" style="width:30px;height:30px;font-size:12px">🔔</span><div class="f"><b>${esc(n.text)}</b><div class="sm mut">${ago(n.at)}</div></div>${n.read ? '' : '<span class="pill p-or">New</span>'}</a>`).join('') || (kids.length || modN ? '' : '<div class="cd empty"><b>No notifications</b>Replies from moderators, approvals and club news show here.</div>')}
     <div id="pushCard"></div>
   </div>`;
   for(const n of notes.filter(n => !n.read)) H.S.update('notes', n.id, { read: true }).catch(() => {});
@@ -122,7 +122,7 @@ async function pushCard(el){
 async function pollNew(){
   if(!H || !H.AUTH.uid || !('Notification' in window) || Notification.permission !== 'granted') return;
   const seen = H.lsGet('eanna-hub-notified', []);
-  const notes = (await H.S.list('notes', [['to','==',H.AUTH.uid]]).catch(() => [])).filter(n => !n.read && !seen.includes(n.id));
+  const notes = (await H.S.list('notes', [['to','==',H.AUTH.uid], ['read','==',false]]).catch(() => [])).filter(n => !seen.includes(n.id));
   for(const n of notes){ try { const reg = await navigator.serviceWorker?.getRegistration(); const o = { body: n.text, icon: 'assets/icon-192.png', tag: 'n-' + n.id, data: { link: n.link } }; reg ? reg.showNotification('Éanna Hub', o) : new Notification('Éanna Hub', o) } catch(e){} seen.push(n.id) }
   H.lsSet('eanna-hub-notified', seen.slice(-200));
 }
@@ -157,12 +157,12 @@ async function viewRoom(id){
   if(!room){ $('#view').innerHTML = '<div class="empty"><b>Room not found</b>Or you\'re not in it.</div>'; return }
   $('#view').innerHTML = `<div class="narrow"><div class="cd chat" id="chat"></div><div class="row" style="gap:6px;position:sticky;bottom:calc(70px + env(safe-area-inset-bottom,0px));background:var(--bg);padding:6px 0"><label class="fld f"><span>Message ${esc(room.name)}</span><input id="msgIn" maxlength="1000" autocomplete="off"></label><button class="btn" id="msgGo" aria-label="Send">↑</button></div>
     ${H.AUTH.owner ? '<button class="btn r sm" id="rmDel" style="margin-top:10px">Delete this room</button>' : ''}</div>`;
-  const draw = async () => { const ms = (await H.S.list('msgs', [['room','==',id]]).catch(() => [])).sort((a,b) => (a.at||'').localeCompare(b.at||'')).slice(-150);
+  const draw = async (got) => { const ms = (got || await H.S.list('msgs', [['room','==',id]]).catch(() => [])).sort((a,b) => (a.at||'').localeCompare(b.at||'')).slice(-150);
     const box = $('#chat'); if(!box) return; const atEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
     box.innerHTML = ms.map(m => `<div class="bub ${m.uid === H.AUTH.uid ? 'me' : ''}"><b>${esc(m.name)}</b><span>${esc(m.text)}</span><small>${new Date(m.at).toLocaleString('en-IE',{weekday:'short',hour:'2-digit',minute:'2-digit'})}</small></div>`).join('') || '<div class="sm mut" style="text-align:center;padding:20px">No messages yet. Say hello.</div>';
     if(atEnd) box.scrollTop = box.scrollHeight };
   await draw(); $('#chat').scrollTop = 1e6;
-  if(roomTimer) clearInterval(roomTimer); roomTimer = setInterval(draw, 6000);
+  if(roomTimer) roomTimer(); roomTimer = H.S.live('msgs', [['room','==',id]], ms => draw(ms));
   const send = async () => { const t = $('#msgIn').value.trim(); if(!t) return; $('#msgIn').value = '';
     try { await H.S.add('msgs', { room: id, uid: H.AUTH.uid, name: (A.me && A.me.username) || H.AUTH.name || H.AUTH.email.split('@')[0], text: t, at: A.nowIso() }); await draw(); $('#chat').scrollTop = 1e6 } catch(e){ H.toast("Couldn't send: " + (e.code||e.message), 1) } };
   $('#msgGo').onclick = send; $('#msgIn').onkeydown = e => { if(e.key === 'Enter') send() };
@@ -208,7 +208,7 @@ async function viewEvent(id){
   const ics = `data:text/calendar;charset=utf-8,${encodeURIComponent(['BEGIN:VCALENDAR','VERSION:2.0','BEGIN:VEVENT',`DTSTART;VALUE=DATE:${e.date.replace(/-/g,'')}`,`SUMMARY:${e.title}`,`LOCATION:${e.venue||''}`,`DESCRIPTION:${(e.desc||'').replace(/\n/g,'\\n')}`,'END:VEVENT','END:VCALENDAR'].join('\r\n'))}`;
   $('#view').innerHTML = `<div class="narrow"><div class="tc"><span class="pill p-or">${esc(e.kind||'Event')}</span><div class="h2" style="color:#fff;margin:6px 0">${esc(e.title)}</div><div style="opacity:.9">${fmtD(e.date)}${e.end && e.end !== e.date ? ' – ' + fmtD(e.end) : ''}${e.time ? ' · ' + esc(e.time) : ''}</div>${e.venue ? `<div style="opacity:.9">📍 ${esc(e.venue)}</div>` : ''}</div>
     ${e.desc ? H.card('Details', `<div style="white-space:pre-wrap;margin-top:6px">${esc(e.desc)}</div>`) : ''}
-    <div class="btns">${e.link ? `<a class="btn or" href="${esc(e.link)}" target="_blank" rel="noopener">Book / tickets</a>` : ''}<a class="btn g" href="${ics}" download="${esc(e.title)}.ics">Add to calendar</a></div>
+    <div class="btns">${e.link ? `<a class="btn or" href="${esc(safeHref(e.link))}" target="_blank" rel="noopener">Book / tickets</a>` : ''}<a class="btn g" href="${ics}" download="${esc(e.title)}.ics">Add to calendar</a></div>
     ${signed ? `<button class="btn ${going ? 'g' : ''} block" id="evGo" style="margin-top:8px">${going ? "✓ You're going (tap to undo)" : "I'm going"}</button><div class="sm mut" style="text-align:center;margin-top:4px">${rs.length} going</div>` : '<a class="btn g block" href="#join" style="margin-top:8px">Join the hub to say you\'re going</a>'}
     ${(e.shifts||[]).length ? H.card('Volunteers needed', e.shifts.map((s,i) => { const who = su.filter(x => x.shift === i), me = who.some(x => x.uid === H.AUTH.uid);
       return `<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="f"><b>${esc(s.label)}</b><div class="sm mut">${who.length}/${s.need}${who.length ? ' · ' + who.map(x => esc(x.name)).join(', ') : ''}</div></div>${signed ? `<button class="btn ${me?'g':''} sm" data-sh="${i}" ${!me && who.length >= s.need ? 'disabled' : ''}>${me ? 'Leave' : who.length >= s.need ? 'Full' : 'Sign up'}</button>` : ''}</div>` }).join('')) : ''}
@@ -239,7 +239,7 @@ async function gameDayCard(key){
   if(!x && !canEdit && !g.h) return;
   const html = `<div class="cd" id="gdCard" style="display:grid;gap:6px"><div class="row sp"><div class="lbl">Game day</div>${canEdit ? '<button class="btn g sm" id="gdEdit">' + (x ? 'Edit' : '＋ Add game day info') + '</button>' : ''}</div>
     ${rows.map(r => `<div class="row" style="gap:8px"><span style="width:84px" class="sm mut">${r[0]}</span><b class="f" style="white-space:pre-wrap">${esc(r[1])}</b></div>`).join('')}
-    ${x && x.tickets ? `<a class="btn or block" href="${esc(x.tickets)}" target="_blank" rel="noopener">🎟 Get tickets (ClubZap)</a>` : g.h && !x ? '<a class="btn g block" href="https://eannabasketball.clubzap.com" target="_blank" rel="noopener">🎟 Tickets on ClubZap</a>' : ''}
+    ${x && x.tickets ? `<a class="btn or block" href="${esc(safeHref(x.tickets))}" target="_blank" rel="noopener">🎟 Get tickets (ClubZap)</a>` : g.h && !x ? '<a class="btn g block" href="https://eannabasketball.clubzap.com" target="_blank" rel="noopener">🎟 Tickets on ClubZap</a>' : ''}
     ${!rows.length && !(x && x.tickets) && canEdit ? '<div class="sm mut">Add the meet time, kit, parking and a ClubZap ticket link for players and supporters.</div>' : ''}<div id="gdForm"></div></div>`;
   const anchor = view.querySelector('.tc') || view.firstElementChild;
   anchor ? anchor.insertAdjacentHTML('afterend', html) : view.insertAdjacentHTML('afterbegin', html);
@@ -300,7 +300,7 @@ async function viewPack(arg){
   ];
   const text = `Éanna weekly content pack · ${fmtD(wk)}–${fmtD(d.end)}\n\n` + items.map(i => `• ${i[0]}: ${i[1]}${i[2] ? ' (' + i[2] + ')' : ''}`).join('\n') + `\n\nNewsletter: ${location.origin}${location.pathname}#club/newsletter/${wk}`;
   $('#view').innerHTML = `<div class="narrow"><div class="cd row sp"><a class="btn g sm" href="#pack/${addDays(wk,-7)}">‹</a><b>${fmtD(wk)} – ${fmtD(d.end)}</b><a class="btn g sm" href="#pack/${addDays(wk,7)}">›</a></div>
-    ${items.map(i => `<${i[3] ? `a href="${esc(i[3])}"` : 'div'} class="cd row" style="text-decoration:none;color:inherit"><span class="pill p-pu">${esc(i[0])}</span><div class="f"><b>${esc(i[1])}</b><div class="sm mut">${esc(i[2])}</div></div></${i[3] ? 'a' : 'div'}>`).join('') || '<div class="cd empty"><b>Nothing for this week yet</b>Approved score-sheets, news photos and milestones show here.</div>'}
+    ${items.map(i => `<${i[3] ? `a href="${esc(safeHref(i[3]))}"` : 'div'} class="cd row" style="text-decoration:none;color:inherit"><span class="pill p-pu">${esc(i[0])}</span><div class="f"><b>${esc(i[1])}</b><div class="sm mut">${esc(i[2])}</div></div></${i[3] ? 'a' : 'div'}>`).join('') || '<div class="cd empty"><b>Nothing for this week yet</b>Approved score-sheets, news photos and milestones show here.</div>'}
     <button class="btn or block" id="pkCopy">Copy the pack for the Media Calendar</button>
     <a class="btn g block" href="https://miloherbst07.github.io/Eanna-Social-Media-Calendar/" target="_blank" rel="noopener" style="margin-top:8px">Open the Media Calendar</a>
     <div class="sm mut" style="margin-top:8px">The Media Calendar is a separate site, so paste the pack there as ideas.</div></div>`;

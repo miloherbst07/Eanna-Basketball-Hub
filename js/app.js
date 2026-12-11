@@ -545,7 +545,7 @@ V.admin = async (sub, arg) => {
       <div class="cd"><div class="lbl" style="margin-bottom:6px">Player of the game · coach's pick</div>
         <label class="fld"><span>Player</span><select id="eP"><option value="">None</option>${(s.lines||[]).map((l,i)=>`<option value="${i}" ${s.potg&&(s.potg.pid?s.potg.pid===l.pid:String(s.potg.no)===String(l.no))?'selected':''}>${esc(l.no)} · ${esc(l.name)}</option>`).join('')}</select></label>
         <label class="fld" style="margin-top:8px"><span>Coach's note (you can edit or clear it)</span><input id="eN" maxlength="160" value="${esc(s.potg?s.potg.note:'')}"></label></div>
-      ${s.photo ? `<div class="cd"><div class="lbl" style="margin-bottom:6px">Score-sheet photo</div><img class="photo" src="${s.photo}" alt="Score-sheet photo"></div>` : '<div class="sm mut">No photo was attached.</div>'}
+      ${s.photo ? `<div class="cd"><div class="lbl" style="margin-bottom:6px">Score-sheet photo</div><img class="photo" src="${safeSrc(s.photo)}" alt="Score-sheet photo"></div>` : '<div class="sm mut">No photo was attached.</div>'}
       <div class="btns"><button class="btn" id="eOk">${s.status==='approved'?'Save & republish':'Approve & publish'}</button><button class="btn r" id="eNo">${s.status==='approved'?'Unpublish':'Reject'}</button></div>
       <button class="btn g block" id="eDel">Delete this score-sheet</button>`;
     const readAll = () => $$('#eRows tr').map(tr => { const ins = $$('input', tr); return { ...(tr.dataset.pid ? { pid: tr.dataset.pid } : {}), no: ins[0].value.trim(), name: ins[1].value.trim(), pts: parseInt(ins[2].value,10) || 0, hidden: $('.tog', tr).classList.contains('on') } });
@@ -862,6 +862,7 @@ async function route(){
   setTab(['home','results','teams','fixtures','club'].includes(r) ? r : r==='game' ? 'results' : (r==='team'||r==='player') ? 'teams' : ptab || 'more');
   window.scrollTo(0, 0);
   try {
+    for(const p of PLUG) if(p.gate && await p.gate(r)) return;   // e.g. waitlist: members' areas stay closed
     if(r === 'game') V.game(h.slice(5));
     else if(r === 'team') V.team(h.slice(5));
     else if(r === 'player'){ const i = h.lastIndexOf('/'); V.player(h.slice(7, i), h.slice(i+1)) }

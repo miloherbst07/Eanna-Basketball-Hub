@@ -23,7 +23,7 @@ async function videos(team){
 function vcard(v, big){
   const { esc } = H, [pl, col, ic] = PLAT[v.platform] || PLAT.other, id = ytId(v.url);
   const thumb = id ? `<img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="" loading="lazy">` : `<div class="vph" style="background:${col}"><span>${ic}</span></div>`;
-  return `<a class="vcard ${big ? 'big' : ''}" href="${esc(v.url)}" target="_blank" rel="noopener" data-vid="${esc(v.id)}">
+  return `<a class="vcard ${big ? 'big' : ''}" href="${esc(safeHref(v.url))}" target="_blank" rel="noopener" data-vid="${esc(v.id)}">
     <div class="vth">${thumb}<span class="vpl" style="background:${col}">${ic} ${pl}</span><span class="vplay">▶</span></div>
     <div class="vtx"><b>${esc(v.title)}</b><div class="sm mut">${v.team ? esc(v.team) + ' · ' : ''}${ago(v.created)} ago${canPost(v.team) ? ` · 👆 ${v.taps || 0} taps` : ''}</div>
     ${v.sponsor ? `<div class="vsp">Presented by <b>${esc(v.sponsor)}</b></div>` : ''}</div></a>`;
@@ -78,9 +78,9 @@ async function viewSupport(){
   const ic = { shop: '🛍', tickets: '🎟', member: '🏀', sponsor: '🤝' };
   $('#view').innerHTML = `<div class="narrow">
     <div class="cd supp-hero"><div class="lbl" style="color:#fff;opacity:.8">Éanna Basketball Club</div><b>Back your club</b><div class="sm">Buying, joining, coming to games and using our partners' codes all keep Éanna going.</div></div>
-    ${club.map(o => `<a class="cd row" href="${esc(o.url)}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit"><span class="ball">${ic[o.id] || '💜'}</span><div class="f"><b>${esc(o.name)}</b><div class="sm mut">${esc(o.offer)}</div></div><span>›</span></a>`).join('')}
+    ${club.map(o => `<a class="cd row" href="${esc(safeHref(o.url))}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit"><span class="ball">${ic[o.id] || '💜'}</span><div class="f"><b>${esc(o.name)}</b><div class="sm mut">${esc(o.offer)}</div></div><span>›</span></a>`).join('')}
     <div class="lbl" style="margin:16px 0 6px">Partner offers</div>
-    ${partners.map(o => `<div class="cd offer"><div class="row sp"><b>${esc(o.name)}</b>${o.code ? `<button class="code" data-code="${esc(o.code)}">${esc(o.code)}</button>` : ''}</div><div class="sm">${esc(o.offer)}</div>${o.url ? `<a class="btn g sm" href="${esc(o.url)}" target="_blank" rel="noopener" style="margin-top:8px">Get the offer</a>` : ''}${canOffers() ? ` <button class="btn g sm" data-del="${esc(o.id)}" style="margin-top:8px">Remove</button>` : ''}</div>`).join('') || '<div class="cd empty sm">Partner offers and discount codes appear here.</div>'}
+    ${partners.map(o => `<div class="cd offer"><div class="row sp"><b>${esc(o.name)}</b>${o.code ? `<button class="code" data-code="${esc(o.code)}">${esc(o.code)}</button>` : ''}</div><div class="sm">${esc(o.offer)}</div>${o.url ? `<a class="btn g sm" href="${esc(safeHref(o.url))}" target="_blank" rel="noopener" style="margin-top:8px">Get the offer</a>` : ''}${canOffers() ? ` <button class="btn g sm" data-del="${esc(o.id)}" style="margin-top:8px">Remove</button>` : ''}</div>`).join('') || '<div class="cd empty sm">Partner offers and discount codes appear here.</div>'}
     ${canOffers() ? `<div class="cd" style="display:grid;gap:8px"><div class="lbl">Add a partner offer</div>
       <div class="grid2"><label class="fld"><span>Partner</span><input id="oN" maxlength="40"></label><label class="fld"><span>Code (optional)</span><input id="oC" maxlength="20"></label></div>
       <label class="fld"><span>Offer</span><input id="oO" maxlength="100" placeholder="e.g. 10% off for Éanna members"></label>

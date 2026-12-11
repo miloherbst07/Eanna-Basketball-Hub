@@ -16,7 +16,7 @@ const fmtD = d => H.fmtDate(d, { weekday: 'short', day: 'numeric', month: 'short
 const addDays = (d, n) => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10) };
 const myName = () => (A.me && A.me.username) || H.AUTH.name || (H.AUTH.email || '').split('@')[0];
 const forKey = 'eanna-hub-answer-for';
-window.addEventListener('hashchange', () => { if(chatTimer && !location.hash.startsWith('#squad/')){ clearInterval(chatTimer); chatTimer = null } });
+window.addEventListener('hashchange', () => { if(chatTimer && !location.hash.startsWith('#squad/')){ chatTimer(); chatTimer = null } });
 
 function myTeams(){ return (A && A.me && A.me.teams) || [] }
 function onTeam(team){ return myTeams().includes(team) }
@@ -112,8 +112,8 @@ async function chat(team, el){
   if(!A.canTalk || !A.canTalk()) bar.innerHTML = '<div class="sm mut">You can read the chat. Posting is switched off for your account right now.</div>';
   else if(!open) bar.innerHTML = '<div class="sm mut">The chat is open for under-18s from 8am to 10pm.</div>';
   else bar.innerHTML = `<label class="fld f"><span>Message the team</span><input id="tcIn" maxlength="500" autocomplete="off"></label><button class="btn" id="tcGo" aria-label="Send">↑</button>`;
-  const draw = async () => {
-    const ms = (await H.S.list('tchat', [['team', '==', team]]).catch(() => [])).sort((a, b) => (a.at || '').localeCompare(b.at || '')).slice(-150);
+  const draw = async (got) => {
+    const ms = (got || await H.S.list('tchat', [['team', '==', team]]).catch(() => [])).sort((a, b) => (a.at || '').localeCompare(b.at || '')).slice(-150);
     const box = el.querySelector('#tcBox'); if(!box) return;
     const atEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
     box.innerHTML = ms.map(m => m.hidden ? (staff ? `<div class="bub" style="opacity:.5"><b>${esc(m.name)}</b><span><i>Hidden by a coach or moderator</i></span></div>` : '') :
@@ -126,10 +126,12 @@ async function chat(team, el){
   };
   await draw(); el.querySelector('#tcBox').scrollTop = 1e6;
   H.lsSet('eanna-hub-chat-seen-' + H.AUTH.uid + '-' + team, A.nowIso());
-  if(chatTimer) clearInterval(chatTimer); chatTimer = setInterval(draw, 6000);
-  const send = async () => { const i = el.querySelector('#tcIn'); const t = i.value.trim(); if(!t) return; i.value = '';
+  if(chatTimer) chatTimer(); chatTimer = H.S.live('tchat', [['team', '==', team]], ms => draw(ms));
+  const send = async () => { const i = el.querySelector('#tcIn'); const t = i.value.trim(); if(!t) return;
+    if(window.rude(t)) return H.toast("Let's keep it friendly. That message wasn't sent.", 1);
+    i.value = '';
     const badge = (A.me && (A.me.kind === 'supporter' ? 'Supporter' : A.me.role)) || (staff ? 'Coach' : '');
-    try { await H.S.add('tchat', { team, uid: H.AUTH.uid, name: myName(), badge, text: t, at: A.nowIso(), hidden: false }); await draw(); el.querySelector('#tcBox').scrollTop = 1e6 } catch(e){ H.toast("Couldn't send: " + (e.code || e.message), 1) } };
+    try { await H.S.add('tchat', { team, uid: H.AUTH.uid, name: myName(), badge, text: t, at: A.nowIso(), hidden: false }); el.querySelector('#tcBox').scrollTop = 1e6 } catch(e){ H.toast("Couldn't send: " + (e.code || e.message), 1) } };
   if(el.querySelector('#tcGo')){ el.querySelector('#tcGo').onclick = send; el.querySelector('#tcIn').onkeydown = e => { if(e.key === 'Enter') send() } }
 }
 

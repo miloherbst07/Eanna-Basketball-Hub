@@ -40,7 +40,7 @@ function postCard(p, rx, reps, full){
   return `<article class="cd post" data-id="${esc(p.id)}" style="display:grid;gap:8px${pend?';border-style:dashed':''}">
     <div class="row" style="gap:9px"><span class="ava" style="width:34px;height:34px;font-size:12px">${esc(A.initials(p.author))}</span><div class="f"><b>${esc(p.author)}</b> ${p.authorRole ? `<span class="pill p-nv">${esc(p.authorRole)}</span>` : ''}<div class="sm mut">${esc(p.feed)} · ${ago(p.created)}${p.membersOnly ? ' · members only' : ''}</div></div>${pend ? '<span class="pill p-warn">Waiting for a moderator</span>' : `<span class="pill p-pu">${esc(p.tag||'News')}</span>`}</div>
     <div style="white-space:pre-wrap">${esc(p.text)}</div>
-    ${p.cover ? `<a href="#post/${encodeURIComponent(p.id)}" class="ncover"><img src="${p.cover}" alt="Photo from the post" loading="lazy">${p.photos > 1 ? `<span>+${p.photos - 1} more</span>` : ''}</a>` : ''}
+    ${p.cover ? `<a href="#post/${encodeURIComponent(p.id)}" class="ncover"><img src="${safeSrc(p.cover)}" alt="Photo from the post" loading="lazy">${p.photos > 1 ? `<span>+${p.photos - 1} more</span>` : ''}</a>` : ''}
     ${full ? '<div class="ngal" id="nGal"></div>' : ''}
     ${pend ? '' : `<div class="row wrap" style="gap:6px">${RX.map(e => `<button class="rxb ${mine.includes(e)?'on':''}" data-rx="${e}" aria-label="React ${e}">${e} <b>${count(e) || ''}</b></button>`).join('')}<span class="f"></span><button class="sm mut" data-report="post" style="text-decoration:underline">Report</button></div>
     <div class="phsent">${reps.map(r => `<span class="phs ${r.uid === myUid() ? 'me' : ''}"><b>${esc(r.username)}</b> ${esc(r.text)}</span>`).join('')}</div>
@@ -92,7 +92,7 @@ async function viewPost(id){
   $('#view').innerHTML = `<div class="narrow">${postCard({ ...p, cover: '' }, rx, reps, true)}</div>`;
   const ph = await H.S.list('postPhotos', [['post','==',id]]).catch(() => []);
   ph.sort((a,b) => a.i - b.i);
-  $('#nGal').innerHTML = ph.map(x => `<img src="${x.data}" alt="" loading="lazy">`).join('');
+  $('#nGal').innerHTML = ph.map(x => `<img src="${safeSrc(x.data)}" alt="" loading="lazy">`).join('');
   wirePosts($('#view'), () => viewPost(id));
 }
 
@@ -119,11 +119,12 @@ async function composer(el){
   $('#nTag').onclick = e => { const b = e.target.closest('button'); if(!b) return; $$('#nTag button').forEach(x => x.classList.toggle('on', x === b)) };
   $('#nPh').onclick = e => { const b = e.target.closest('button'); if(!b) return; const ta = $('#nText'); ta.value = (ta.value.trim() ? ta.value.trim() + ' ' : '') + ph[+b.dataset.i] };
   el.querySelectorAll('.tog').forEach(t => t.onclick = () => t.classList.toggle('on'));
-  const drawPrev = () => { $('#nPrev').innerHTML = photos.map((d,i) => `<span class="nthumb"><img src="${d}" alt=""><button data-del="${i}" aria-label="Remove photo">✕</button></span>`).join(''); $('#nU18').hidden = !photos.length };
+  const drawPrev = () => { $('#nPrev').innerHTML = photos.map((d,i) => `<span class="nthumb"><img src="${safeSrc(d)}" alt=""><button data-del="${i}" aria-label="Remove photo">✕</button></span>`).join(''); $('#nU18').hidden = !photos.length };
   $('#nPrev').onclick = e => { const b = e.target.closest('[data-del]'); if(b){ photos.splice(+b.dataset.del, 1); drawPrev() } };
   $('#nFiles').onchange = async e => { for(const f of [...e.target.files]){ if(photos.length >= 10){ H.toast('Up to 10 photos', 1); break } try { photos.push(await H.shrinkImage(f, 1600, .72)) } catch(err){ H.toast("Couldn't read a photo", 1) } } e.target.value = ''; drawPrev() };
   $('#nSend').onclick = async () => {
     const text = $('#nText').value.trim();
+    if(window.rude(text)) return H.toast("Let's keep it friendly. Please reword that.", 1);
     if(text.length < 3) return H.toast('Write your post first', 1);
     if(photos.length && !el.querySelector('[data-t="u18"]').classList.contains('on')) return H.toast('Confirm there are no under-18s in the photos', 1);
     const btn = $('#nSend'); btn.disabled = true; btn.textContent = 'Sending…';

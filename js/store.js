@@ -73,6 +73,7 @@ function demoStore(){
     mode: 'demo', uid,
     // generic documents (community, accounts, news...)
     async list(n, where){ return Object.entries(col(n)).map(([id, v]) => ({ id, ...clone(v) })).filter(x => match(x, where)) },
+    live(n, where, cb){ const f = async () => cb(await this.list(n, where)); f(); const t = setInterval(f, 6000); return () => clearInterval(t) },
     async get(n, id){ const v = col(n)[id]; return v ? { id, ...clone(v) } : null },
     async set(n, id, v){ col(n)[id] = clone(v); persist() },
     async update(n, id, v){ if(!col(n)[id]) throw new Error('not-found'); col(n)[id] = { ...col(n)[id], ...clone(v) }; persist() },
@@ -153,6 +154,8 @@ async function firebaseStore(conf){
     // generic documents (community, accounts, news...)
     async list(n, where){ let q = F.collection(db, n); if(where && where.length) q = F.query(q, ...where.map(([f, op, v]) => F.where(f, op, v)));
       return (await F.getDocs(q)).docs.map(x => ({ id: x.id, ...x.data() })) },
+    live(n, where, cb){ let q = F.collection(db, n); if(where && where.length) q = F.query(q, ...where.map(([f, op, v]) => F.where(f, op, v)));
+      return F.onSnapshot(q, s => cb(s.docs.map(x => ({ id: x.id, ...x.data() }))), e => console.warn('live', n, e.code)) },
     async get(n, id){ const x = await F.getDoc(d(n, id)); return x.exists() ? { id, ...x.data() } : null },
     async set(n, id, v){ await F.setDoc(d(n, id), v) },
     async update(n, id, v){ await F.updateDoc(d(n, id), v) },
@@ -216,7 +219,17 @@ window.HubStore = {
   async init(){
     if(CFG.firebase){
       try{ return await firebaseStore(CFG.firebase) }
-      catch(e){ console.error('Firebase failed, using demo mode', e) }
+      catch(e){ console.error('Firebase failed', e);
+        // Never pretend: without the database nothing you post would be saved, so say so and offer a retry
+        if(!/[?&]demo/.test(location.search)){
+          const b = document.createElement('div');
+          b.setAttribute('role', 'alert');
+          b.style.cssText = 'position:fixed;left:12px;right:12px;top:12px;z-index:9999;background:#b3261e;color:#fff;padding:12px 14px;border-radius:12px;font:600 15px/1.35 Inter,system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.25)';
+          b.innerHTML = "Can't reach the Éanna Hub right now. Check your connection. Nothing you post will be saved until it's back. <button style='margin-left:8px;background:#fff;color:#b3261e;border:0;border-radius:8px;padding:5px 10px;font-weight:800' onclick='location.reload()'>Try again</button>";
+          (document.body ? Promise.resolve() : new Promise(r => addEventListener('DOMContentLoaded', r))).then(() => document.body.appendChild(b));
+          const st = demoStore(); st.mode = 'offline'; ['set','update','add','del','putMember','saveRoles','signIn','signInAs','setSettings','saveRoster','submit'].forEach(k => { if(st[k]) st[k] = async () => { throw new Error('offline: not saved') } });
+          return st;
+        } }
     }
     return demoStore();
   }

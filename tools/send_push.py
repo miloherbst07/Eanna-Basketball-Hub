@@ -83,6 +83,14 @@ class FirestoreStore:
         q = self.db.collection(col).where(filter=FieldFilter(field, '==', val))
         return [dict(d.to_dict() or {}, id=d.id) for d in q.stream()]
 
+    def since(self, col, field, lo, hi=None):
+        # only the documents with field >= lo (and <= hi): keeps every run to a handful of reads
+        from google.cloud.firestore_v1.base_query import FieldFilter
+        q = self.db.collection(col).where(filter=FieldFilter(field, '>=', lo))
+        if hi is not None:
+            q = q.where(filter=FieldFilter(field, '<=', hi))
+        return [dict(d.to_dict() or {}, id=d.id) for d in q.stream()]
+
     def get(self, col, id):
         d = self.db.collection(col).document(id).get()
         return dict(d.to_dict() or {}, id=d.id) if d.exists else None
@@ -211,24 +219,24 @@ def run(store, sender, now=None, dry=False, log=print, games=None):
     # 3. news
     since = iso(now - timedelta(days=NEWS_DAYS))
     items = []
-    for p in store.where('posts', 'status', 'live'):
-        if (p.get('created') or '') >= since:
+    for p in store.since('posts', 'created', since):
+        if p.get('status') == 'live':
             club = p.get('feed') in CLUB_FEEDS
             items.append({'key': 'posts/' + p['id'], 'by': p.get('authorUid'), 'team': None if club else p.get('feed'),
                           'board': 'both', 'title': 'Club news' if club else f"{p.get('feed')} news",
                           'body': short(p.get('text')), 'link': '#post/' + p['id']})
-    for c in store.all('cposts'):
-        if (c.get('created') or '') >= since:
+    for c in store.since('cposts', 'created', since):
+        if True:
             t = {'question': 'New question', 'article': 'New article', 'update': 'Hub update', 'poll': 'New poll'}.get(c.get('type'), 'Community')
             items.append({'key': 'cposts/' + c['id'], 'by': c.get('authorUid'), 'team': None, 'board': c.get('board') or 'both',
                           'title': t, 'body': short(c.get('title') or c.get('body')), 'link': '#q/' + c['id']})
-    for e in store.all('events'):
-        if (e.get('created') or '') >= since:
+    for e in store.since('events', 'created', since):
+        if True:
             items.append({'key': 'events/' + e['id'], 'by': None, 'team': None, 'board': 'both', 'title': 'New event',
                           'body': short(' · '.join(x for x in (e.get('title'), e.get('date'), e.get('venue')) if x)), 'link': '#event/' + e['id']})
     series = {}
-    for t in store.all('training'):
-        if (t.get('created') or '') >= since and not t.get('cancelled'):
+    for t in store.since('training', 'created', since):
+        if not t.get('cancelled'):
             series.setdefault((t.get('team'), (t.get('created') or '')[:16]), []).append(t)
     for (team, _), ts in series.items():
         ts.sort(key=lambda x: x.get('date') or '')
@@ -237,8 +245,8 @@ def run(store, sender, now=None, dry=False, log=print, games=None):
         body = f"{when} at {t0.get('time') or 'TBC'}" + (f" · {t0.get('venue')}" if t0.get('venue') else '') + (f' · weekly for {len(ts)} weeks' if len(ts) > 1 else '')
         items.append({'key': 'training/' + t0['id'], 'by': None, 'team': team, 'board': 'both', 'title': f'{team}: training added',
                       'body': short(body + '. Are you going?'), 'link': '#squad/' + quote(team)})
-    for v in store.all('videos'):
-        if (v.get('created') or '') >= since and not v.get('hidden'):
+    for v in store.since('videos', 'created', since):
+        if not v.get('hidden'):
             items.append({'key': 'videos/' + v['id'], 'by': None, 'team': v.get('team') or None, 'board': 'both',
                           'title': ('🎬 New video' + (f" · {v.get('team')}" if v.get('team') else '')), 'body': short(v.get('title') or ''), 'link': '#watch'})
     seen_news = set(state.get('seenNews', []))
@@ -283,7 +291,8 @@ def run(store, sender, now=None, dry=False, log=print, games=None):
     # 4. reminders: training or a game in the next 2-26 hours, team members who haven't answered
     reminded = set(state.get('reminded', []))
     window = []
-    for t in store.all('training'):
+    today = now.astimezone(DUBLIN).date()
+    for t in store.since('training', 'date', today.isoformat(), (today + timedelta(days=2)).isoformat()):
         if t.get('cancelled') or not t.get('date'):
             continue
         at = local_dt(t['date'], t.get('time'))
@@ -315,7 +324,7 @@ def run(store, sender, now=None, dry=False, log=print, games=None):
 
     # 5. team chat: new messages since the last run, one push per team per person
     chat_at = state.get('chatAt') or iso(now)
-    fresh_chat = [m for m in store.all('tchat') if (m.get('at') or '') > chat_at and not m.get('hidden')]
+    fresh_chat = [m for m in store.since('tchat', 'at', chat_at) if (m.get('at') or '') > chat_at and not m.get('hidden')]
     if fresh_chat and not first:
         by_team = {}
         for m in sorted(fresh_chat, key=lambda m: m.get('at') or ''):

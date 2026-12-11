@@ -25,7 +25,7 @@ const okName = s => /^[a-z0-9_.]{3,20}$/.test(s);
 const childKeyOf = n => String(n||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z ]/g,'').trim().replace(/\s+/g,'-');
 const regKeyOf = (email, child) => `${String(email||'').trim().toLowerCase()}|${childKeyOf(child)}`;
 const initials = u => (String(u||'').replace(/[^a-z0-9]/gi,'').slice(0,2) || '?').toUpperCase();
-const avatar = (u, size=40) => u && u.photo ? `<img class="ava img" src="${u.photo}" alt="" style="width:${size}px;height:${size}px">` : `<span class="ava" style="width:${size}px;height:${size}px;font-size:${Math.round(size/2.8)}px">${H.esc(initials(u && u.username))}</span>`;
+const avatar = (u, size=40) => u && u.photo ? `<img class="ava img" src="${safeSrc(u.photo)}" alt="" style="width:${size}px;height:${size}px">` : `<span class="ava" style="width:${size}px;height:${size}px;font-size:${Math.round(size/2.8)}px">${H.esc(initials(u && u.username))}</span>`;
 const isMod = t => H.can(t || 'accounts');
 const signedIn = () => !!(H && H.AUTH.email);
 const nowIso = () => new Date().toISOString();
@@ -141,13 +141,17 @@ function profileForm(u){
   $('#pUser').oninput = () => { clearTimeout(t); const n = uname($('#pUser').value); const m = $('#pUserMsg');
     if(!n){ m.textContent = ''; return } if(!okName(n)){ m.textContent = 'Use 3–20 letters, numbers, _ or .'; return }
     t = setTimeout(async () => { const x = await H.S.get('usernames', n).catch(() => null); m.textContent = x && x.uid !== H.AUTH.uid ? '✕ Taken, try another' : '✓ Available' }, 350) };
-  $('#pPhoto').onchange = async e => { const f = e.target.files[0]; if(!f) return; try { photo = await H.shrinkImage(f, 360, .8); $('#pPhotoPrev').innerHTML = `<img class="ava img" src="${photo}" alt="" style="width:52px;height:52px">` } catch(err){ H.toast("Couldn't read that photo", 1) } };
+  $('#pPhoto').onchange = async e => { const f = e.target.files[0]; if(!f) return; try { photo = await H.shrinkImage(f, 360, .8); $('#pPhotoPrev').innerHTML = `<img class="ava img" src="${safeSrc(photo)}" alt="" style="width:52px;height:52px">` } catch(err){ H.toast("Couldn't read that photo", 1) } };
   $('#pSave').onclick = async () => {
     const k = kind(), a = age(), n = uname($('#pUser').value);
     if(!edit && !a) return H.toast('Pick your age', 1);
     if(a === 'u13') return;
     if(k === 'supporter' && a !== '18+') return H.toast('Supporter accounts are 18+ only', 1);
     if(!okName(n)) return H.toast('Pick a username: 3–20 letters, numbers, _ or .', 1);
+    if(window.rude(n) || window.rude($('#pUser').value)) return H.toast('Please pick a different username.', 1);
+    const STAFF = ['Coach', 'Team manager', 'Committee'];
+    if(k !== 'supporter' && STAFF.includes($('#pRole').value) && $('#pRole').value !== (u.role || '') && !H.AUTH.member)
+      return H.toast("Coach, manager and committee roles come from the club's staff list. Ask the committee to add your email, or pick another role for now.", 1);
     const teamsSel = k === 'supporter' ? [] : chipVals('pTeams');
     const since = $('#pSince').value.trim();
     if(since && !/^(19|20)\d\d$/.test(since)) return H.toast('Member since should be a year, e.g. 2019', 1);
@@ -323,7 +327,7 @@ async function adminAccounts(nav, arg){
       ${wlCard}
       ${H.card(`Parent approvals to check${checks.length?` · ${checks.length}`:''}`, checks.length ? checks.map(r => `<div class="acc" data-r="${esc(r.id)}" style="padding:9px 0;border-bottom:1px solid var(--line)"><div class="row sp"><b>${esc(r.username)}</b><span class="pill ${r.status==='declined'?'p-no':'p-warn'}">${r.status==='declined'?(r.removed?'Parent deleted':'Parent said no'):'Not on list'}</span></div><div class="sm mut">${esc(r.childName)} · ${esc(r.team||'no team')} · parent ${esc(r.parentEmail)}</div>${r.checkNote?`<div class="sm" style="margin-top:3px">${esc(r.checkNote)}</div>`:''}<div class="btns" style="margin-top:6px">${r.status==='check'?'<button class="btn sm" data-a="okParent">Confirmed with the club</button><button class="btn g sm" data-a="noParent">Decline</button>':'<button class="btn r sm" data-a="delKid">Remove account</button><button class="btn g sm" data-a="closeReq">Keep, mark checked</button>'}</div></div>`).join('') : '<div class="sm mut" style="padding:6px 0">Nothing to check. Parents on the registration list approve on their own.</div>')}
       ${H.card(`Teams to confirm${teamReqs.length?` · ${teamReqs.length}`:''}`, teamReqs.length ? teamReqs.map(u => `<div class="acc" data-u="${esc(u.id)}" style="padding:9px 0;border-bottom:1px solid var(--line)"><div class="row" style="gap:8px">${avatar(u, 32)}<div class="f"><b>${esc(u.username)}</b><div class="sm mut">${esc(u.role||'')} · ${esc(u.age||'')}</div></div></div><div class="row wrap" style="gap:5px;margin-top:6px">${u.teamsPending.map(t => `<span class="pill p-nv">${esc(t)} <button data-a="okTeam" data-t="${esc(t)}" style="color:var(--ok);font-weight:900;margin-left:4px" aria-label="Confirm ${esc(t)}">✓</button><button data-a="noTeam" data-t="${esc(t)}" style="color:var(--no);font-weight:900;margin-left:2px" aria-label="Decline ${esc(t)}">✕</button></span>`).join('')}</div></div>`).join('') : '<div class="sm mut" style="padding:6px 0">No team requests.</div>')}
-      ${H.card(`Profile photos${photos.length?` · ${photos.length}`:''}`, photos.length ? `<div class="row wrap" style="gap:12px">${photos.map(p => `<div class="acc" data-p="${esc(p.id)}" style="text-align:center"><img src="${p.data}" alt="" style="width:84px;height:84px;border-radius:50%;object-fit:cover;display:block;margin:0 auto 4px"><div class="sm"><b>${esc(p.username||'')}</b></div><div class="row" style="gap:4px;justify-content:center;margin-top:4px"><button class="btn sm" data-a="okPhoto">Approve</button><button class="btn g sm" data-a="noPhoto">Remove</button></div></div>`).join('')}</div>` : '<div class="sm mut" style="padding:6px 0">No photos waiting. Photos are for over-18s only.</div>')}
+      ${H.card(`Profile photos${photos.length?` · ${photos.length}`:''}`, photos.length ? `<div class="row wrap" style="gap:12px">${photos.map(p => `<div class="acc" data-p="${esc(p.id)}" style="text-align:center"><img src="${safeSrc(p.data)}" alt="" style="width:84px;height:84px;border-radius:50%;object-fit:cover;display:block;margin:0 auto 4px"><div class="sm"><b>${esc(p.username||'')}</b></div><div class="row" style="gap:4px;justify-content:center;margin-top:4px"><button class="btn sm" data-a="okPhoto">Approve</button><button class="btn g sm" data-a="noPhoto">Remove</button></div></div>`).join('')}</div>` : '<div class="sm mut" style="padding:6px 0">No photos waiting. Photos are for over-18s only.</div>')}
     </div><div>
       ${H.card(`Registration list · ${reg.length} children`, `<p class="sm" style="margin:6px 0">Paste the club's registration list, one child per line: <b>child's full name, team, parent's email</b>. Only moderators can see it. Parents on the list can approve their 13–15-year-old on their own.</p>
         <label class="fld"><span>Child name, team, parent email</span><textarea id="rgTxt" rows="6" placeholder="Ciara Byrne, U16 Girls, mary.byrne@gmail.com"></textarea></label>
@@ -368,8 +372,21 @@ async function adminAccounts(nav, arg){
 }
 
 /* ---------- plug in ---------- */
+// While someone is on the waitlist the members' areas stay closed: they see public results/fixtures/teams and this card
+const CLOSED = ['club', 'notes', 'rooms', 'room', 'event', 'pack', 'dash', 'q', 'ask', 'post', 'squad'];
+async function gate(r){
+  if(!CLOSED.includes(r) || accountState() !== 'waitlist') return false;
+  const { esc, setHead, $ } = H;
+  setHead("You're on the waitlist", 'Éanna Hub', '#home');
+  $('#view').innerHTML = `<div class="narrow"><div class="cd" style="border-left:4px solid var(--purple)"><b>Thanks for signing up, ${esc(ME.username)}!</b>
+    <p class="sm" style="margin:8px 0">The hub is opening team by team. A moderator checks your details first, then lets you in and you get a notification. Team chats, training, news and the community open up then.</p>
+    ${H.card('What you told us', [['Role', ME.kind === 'supporter' ? 'Supporter' : ME.role], ['Age', ME.age], ['Teams', (ME.teamsPending||[]).join(', ') || '—']].map(r => `<div class="row sp sm" style="padding:5px 0;border-bottom:1px solid var(--line)"><span class="mut">${esc(r[0])}</span><b>${esc(r[1]||'—')}</b></div>`).join(''))}
+    <div class="row wrap" style="gap:8px;margin-top:10px"><a class="btn sm" href="#me/edit">Fix my details</a><a class="btn g sm" href="#results">Results</a><a class="btn g sm" href="#fixtures">Fixtures</a></div></div></div>`;
+  return true;
+}
+
 PLUG.push({
-  routes: ['join', 'me', 'parent'],
+  routes: ['join', 'me', 'parent'], gate,
   async start(){ H = window.Hub; Object.assign(H.V, V); await loadMe();
     // "More" gets an account card at the top
     const more = H.V.more;
